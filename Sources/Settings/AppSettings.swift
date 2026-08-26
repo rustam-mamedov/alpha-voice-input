@@ -1,0 +1,80 @@
+import Combine
+import Foundation
+
+enum LanguageMode: String, CaseIterable, Identifiable {
+    case auto
+    case russian
+    case english
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return "Auto-detect (recommended)"
+        case .russian: return "Russian (forced)"
+        case .english: return "English (forced)"
+        }
+    }
+
+    var languageHint: String? {
+        switch self {
+        case .auto: return nil
+        case .russian: return "ru"
+        case .english: return "en"
+        }
+    }
+}
+
+@MainActor
+final class AppSettings: ObservableObject {
+    private enum Key {
+        static let languageMode = "languageMode"
+        static let smartCleanup = "smartCleanup"
+        static let soundsEnabled = "soundsEnabled"
+        static let pauseMediaDuringRecording = "pauseMediaDuringRecording"
+        static let usageAnalyticsEnabled = "usageAnalyticsEnabled"
+        static let didCompleteAlphaOnboarding = "didCompleteAlphaOnboarding"
+        static let alphaOnboardingStep = "alphaOnboardingStep"
+    }
+
+    private let defaults: UserDefaults
+
+    @Published var languageMode: LanguageMode {
+        didSet { defaults.set(languageMode.rawValue, forKey: Key.languageMode) }
+    }
+
+    @Published var smartCleanup: Bool {
+        didSet { defaults.set(smartCleanup, forKey: Key.smartCleanup) }
+    }
+
+    @Published var soundsEnabled: Bool {
+        didSet { defaults.set(soundsEnabled, forKey: Key.soundsEnabled) }
+    }
+
+    @Published var pauseMediaDuringRecording: Bool {
+        didSet { defaults.set(pauseMediaDuringRecording, forKey: Key.pauseMediaDuringRecording) }
+    }
+
+    @Published var usageAnalyticsEnabled: Bool {
+        didSet { defaults.set(usageAnalyticsEnabled, forKey: Key.usageAnalyticsEnabled) }
+    }
+
+    var didCompleteOnboarding: Bool {
+        get { defaults.bool(forKey: Key.didCompleteAlphaOnboarding) }
+        set { defaults.set(newValue, forKey: Key.didCompleteAlphaOnboarding) }
+    }
+
+    var onboardingStep: Int {
+        get { defaults.integer(forKey: Key.alphaOnboardingStep) }
+        set { defaults.set(max(0, min(4, newValue)), forKey: Key.alphaOnboardingStep) }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        languageMode = LanguageMode(rawValue: defaults.string(forKey: Key.languageMode) ?? "") ?? .auto
+        smartCleanup = defaults.object(forKey: Key.smartCleanup) as? Bool ?? false
+        soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
+        pauseMediaDuringRecording = defaults.object(forKey: Key.pauseMediaDuringRecording) as? Bool ?? true
+        usageAnalyticsEnabled = defaults.object(forKey: Key.usageAnalyticsEnabled) as? Bool ?? true
+    }
+}

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-package:
+    name: Test and package
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodegen --version
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project OpenAIVoiceInput.xcodeproj \
+            -scheme OpenAIVoiceInput \
+            -configuration Debug \
+            -destination "platform=macOS" \
+            -derivedDataPath build/TestDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build universal release ZIP
+        if: github.event_name != 'pull_request'
+        run: ./scripts/package-release.sh
+
+      - name: Verify release
+        if: github.event_name != 'pull_request'
+        run: |
+          codesign --verify --deep --strict --verbose=2 "dist/Share/Alpha Voice Input.app"
+          lipo -archs "dist/Share/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input"
+          cd dist/Share
+          shasum -a 256 -c ./*.sha256
+
+      - name: Upload latest macOS build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-voice-input-${{ github.sha }}
+          path: |
+            dist/Share/*.zip
+            dist/Share/*.sha256
+          if-no-files-found: error
+          retention-days: 30

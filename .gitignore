@@ -1,0 +1,17 @@
+build/
+dist/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.p12
+*.cer
+*.mobileprovision
+*.xcarchive
+*.dSYM
+*.key
+*.pem
+.swiftpm/

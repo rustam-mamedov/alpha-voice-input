@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build GitHub Release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Build release ZIP
+        run: ./scripts/package-release.sh
+
+      - name: Verify tag matches app version
+        run: |
+          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/Share/Alpha Voice Input.app/Contents/Info.plist')"
+          test "$GITHUB_REF_NAME" = "v$APP_VERSION"
+
+      - name: Publish private GitHub Release
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/Share/*.zip \
+            dist/Share/*.sha256 \
+            --verify-tag \
+            --generate-notes \
+            --title "Alpha Voice Input $GITHUB_REF_NAME"

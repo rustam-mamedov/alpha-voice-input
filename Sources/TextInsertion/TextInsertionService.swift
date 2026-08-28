@@ -59,6 +59,11 @@ final class TextInsertionService {
     }
 
     nonisolated static func prefersClipboardPaste(bundleIdentifier: String?) -> Bool {
+        requiresDirectPIDPaste(bundleIdentifier: bundleIdentifier)
+            || isBrowser(bundleIdentifier: bundleIdentifier)
+    }
+
+    nonisolated static func requiresDirectPIDPaste(bundleIdentifier: String?) -> Bool {
         guard let bundleIdentifier = bundleIdentifier?.lowercased() else { return false }
         // JetBrains exposes its integrated terminal as editable Accessibility text,
         // but changing AXSelectedText only updates the rendered view. Terminal TUIs
@@ -80,6 +85,29 @@ final class TextInsertionService {
             "com.google.android.studio"
         ]
         return terminalBundleIdentifiers.contains(bundleIdentifier)
+    }
+
+    nonisolated static func isBrowser(bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier = bundleIdentifier?.lowercased() else { return false }
+        // Browser contenteditable controls can report a successful AXSelectedText
+        // write without dispatching the DOM input event expected by editors such
+        // as ChatGPT. A real foreground Cmd+V keeps the browser and its JS editor
+        // state in sync.
+        let browserBundleIdentifierPrefixes = [
+            "com.google.chrome",
+            "com.apple.safari",
+            "com.microsoft.edgemac",
+            "com.brave.browser",
+            "company.thebrowser.browser",
+            "company.thebrowser.dia",
+            "org.mozilla.firefox",
+            "com.vivaldi.vivaldi",
+            "com.operasoftware.opera",
+            "com.kagi.kagimacos"
+        ]
+        return browserBundleIdentifierPrefixes.contains {
+            bundleIdentifier == $0 || bundleIdentifier.hasPrefix("\($0).")
+        }
     }
 
     private func activateAndWait(for target: NSRunningApplication) async {
@@ -143,7 +171,7 @@ final class TextInsertionService {
         }
         keyDown.flags = .maskCommand
         keyUp.flags = .maskCommand
-        if Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier) {
+        if Self.requiresDirectPIDPaste(bundleIdentifier: target.bundleIdentifier) {
             keyDown.postToPid(target.processIdentifier)
             keyUp.postToPid(target.processIdentifier)
         } else {

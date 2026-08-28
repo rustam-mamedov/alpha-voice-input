@@ -132,8 +132,33 @@ final class OpenAIVoiceInputTests: XCTestCase {
         XCTAssertTrue(TextInsertionService.prefersClipboardPaste(bundleIdentifier: "com.jetbrains.intellij"))
         XCTAssertTrue(TextInsertionService.prefersClipboardPaste(bundleIdentifier: "com.jetbrains.pycharm"))
         XCTAssertTrue(TextInsertionService.prefersClipboardPaste(bundleIdentifier: "com.google.android.studio"))
-        XCTAssertFalse(TextInsertionService.prefersClipboardPaste(bundleIdentifier: "com.apple.Safari"))
+        XCTAssertTrue(TextInsertionService.requiresDirectPIDPaste(bundleIdentifier: "com.googlecode.iterm2"))
+        XCTAssertTrue(TextInsertionService.requiresDirectPIDPaste(bundleIdentifier: "com.cmuxterm.app"))
+        XCTAssertFalse(TextInsertionService.requiresDirectPIDPaste(bundleIdentifier: "com.google.Chrome"))
+        XCTAssertFalse(TextInsertionService.requiresDirectPIDPaste(bundleIdentifier: "com.apple.Safari"))
+        XCTAssertFalse(TextInsertionService.prefersClipboardPaste(bundleIdentifier: "com.apple.Notes"))
         XCTAssertFalse(TextInsertionService.prefersClipboardPaste(bundleIdentifier: nil))
+    }
+
+    func testBrowsersUseForegroundClipboardPasteForWebEditors() {
+        let browserBundleIdentifiers = [
+            "com.google.Chrome",
+            "com.google.Chrome.canary",
+            "com.apple.Safari",
+            "com.microsoft.edgemac",
+            "com.brave.Browser",
+            "company.thebrowser.Browser",
+            "org.mozilla.firefox"
+        ]
+
+        for bundleIdentifier in browserBundleIdentifiers {
+            XCTAssertTrue(
+                TextInsertionService.prefersClipboardPaste(bundleIdentifier: bundleIdentifier),
+                "Expected clipboard paste for \(bundleIdentifier)"
+            )
+            XCTAssertTrue(TextInsertionService.isBrowser(bundleIdentifier: bundleIdentifier))
+            XCTAssertFalse(TextInsertionService.requiresDirectPIDPaste(bundleIdentifier: bundleIdentifier))
+        }
     }
 
     @MainActor

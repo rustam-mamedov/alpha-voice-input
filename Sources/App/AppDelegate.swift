@@ -20,14 +20,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         history: history,
         analytics: analytics
     )
-    private lazy var overlay = OverlayController(model: model)
-    private lazy var statusBar = StatusBarController(model: model)
+    private lazy var overlay = OverlayController(model: model, settings: settings)
+    private lazy var statusBar = StatusBarController(model: model, settings: settings)
     private lazy var settingsWindow = SettingsWindowController(rootView: SettingsView(
         settings: settings,
         permissions: permissions,
         keychain: keychain,
         transcriber: TranscriptionService(),
         onRetryHotkey: { [weak self] in self?.coordinator.retryHotkey() },
+        onShortcutCaptureChanged: { [weak self] isActive in
+            self?.coordinator.setShortcutCaptureActive(isActive)
+        },
         onOpenUsageInsights: { [weak self] in self?.showUsageInsights() }
     ))
     private lazy var historyWindow = TranscriptionHistoryWindowController(store: history, analytics: analytics)

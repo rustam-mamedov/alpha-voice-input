@@ -6,7 +6,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private let model: AppModel
-    private var cancellable: AnyCancellable?
+    private let settings: AppSettings
+    private var cancellables = Set<AnyCancellable>()
 
     var onOpenSettings: (() -> Void)?
     var onOpenHistory: (() -> Void)?
@@ -14,12 +15,19 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onOpenOnboarding: (() -> Void)?
     var onRetryHotkey: (() -> Void)?
 
-    init(model: AppModel) {
+    init(model: AppModel, settings: AppSettings) {
         self.model = model
+        self.settings = settings
         super.init()
         menu.delegate = self
         item.menu = menu
-        cancellable = model.$phase.sink { [weak self] phase in self?.updateIcon(for: phase) }
+        model.$phase
+            .sink { [weak self] phase in self?.updateIcon(for: phase) }
+            .store(in: &cancellables)
+        settings.$pushToTalkShortcut
+            .combineLatest(settings.$handsFreeShortcut)
+            .sink { [weak self] _, _ in self?.rebuildMenu() }
+            .store(in: &cancellables)
         rebuildMenu()
     }
 
@@ -44,10 +52,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(status)
         menu.addItem(.separator())
 
-        let instruction = NSMenuItem(title: "Hold Fn + Shift to dictate", action: nil, keyEquivalent: "")
+        let instruction = NSMenuItem(
+            title: "Hold \(settings.pushToTalkShortcut.compactDisplayString) to dictate",
+            action: nil,
+            keyEquivalent: ""
+        )
         instruction.isEnabled = false
         menu.addItem(instruction)
-        let handsFree = NSMenuItem(title: "Hands-free: Enter finishes · Esc cancels", action: nil, keyEquivalent: "")
+        let handsFree = NSMenuItem(
+            title: "Hands-free: \(settings.handsFreeShortcut.compactDisplayString) · Enter finishes · Esc cancels",
+            action: nil,
+            keyEquivalent: ""
+        )
         handsFree.isEnabled = false
         menu.addItem(handsFree)
 

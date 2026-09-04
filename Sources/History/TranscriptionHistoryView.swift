@@ -4,6 +4,7 @@ import SwiftUI
 struct TranscriptionHistoryView: View {
     @ObservedObject var store: TranscriptionHistoryStore
     @ObservedObject var analytics: UsageAnalyticsStore
+    @ObservedObject var session: TranscriptionHistorySession
 
     @State private var selection: UUID?
     @State private var searchText = ""
@@ -46,6 +47,7 @@ struct TranscriptionHistoryView: View {
         )
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear { selectInitialEntry() }
+        .onChange(of: session.token) { _, _ in startFreshSession() }
         .onChange(of: selection) { _, _ in loadDraft() }
         .onChange(of: store.entries) { _, _ in repairSelection() }
         .alert("Delete this transcription?", isPresented: $confirmDelete) {
@@ -155,6 +157,9 @@ struct TranscriptionHistoryView: View {
                         }
                 }
                 .listStyle(.sidebar)
+                // Rebuilding the list on every presentation drops the scroll
+                // offset the previous session left behind.
+                .id(session.token)
             }
 
             Divider()
@@ -254,6 +259,15 @@ struct TranscriptionHistoryView: View {
     private func selectInitialEntry() {
         guard selection == nil else { return }
         selection = filteredEntries.first?.id
+        loadDraft()
+    }
+
+    /// Opens the window in its default state instead of resuming wherever the
+    /// last session was left: no search filter, newest entry selected, list
+    /// scrolled back to the top.
+    private func startFreshSession() {
+        searchText = ""
+        selection = store.entries.first?.id
         loadDraft()
     }
 

@@ -33,6 +33,8 @@ final class AppSettings: ObservableObject {
         static let soundsEnabled = "soundsEnabled"
         static let pauseMediaDuringRecording = "pauseMediaDuringRecording"
         static let usageAnalyticsEnabled = "usageAnalyticsEnabled"
+        static let pushToTalkShortcut = "pushToTalkShortcut"
+        static let handsFreeShortcut = "handsFreeShortcut"
         static let didCompleteAlphaOnboarding = "didCompleteAlphaOnboarding"
         static let alphaOnboardingStep = "alphaOnboardingStep"
     }
@@ -59,6 +61,14 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(usageAnalyticsEnabled, forKey: Key.usageAnalyticsEnabled) }
     }
 
+    @Published var pushToTalkShortcut: HotkeyShortcut {
+        didSet { save(pushToTalkShortcut, forKey: Key.pushToTalkShortcut) }
+    }
+
+    @Published var handsFreeShortcut: HotkeyShortcut {
+        didSet { save(handsFreeShortcut, forKey: Key.handsFreeShortcut) }
+    }
+
     var didCompleteOnboarding: Bool {
         get { defaults.bool(forKey: Key.didCompleteAlphaOnboarding) }
         set { defaults.set(newValue, forKey: Key.didCompleteAlphaOnboarding) }
@@ -76,5 +86,40 @@ final class AppSettings: ObservableObject {
         soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         pauseMediaDuringRecording = defaults.object(forKey: Key.pauseMediaDuringRecording) as? Bool ?? true
         usageAnalyticsEnabled = defaults.object(forKey: Key.usageAnalyticsEnabled) as? Bool ?? true
+        let savedPushToTalk = Self.loadShortcut(
+            from: defaults,
+            key: Key.pushToTalkShortcut,
+            fallback: .defaultPushToTalk
+        )
+        let savedHandsFree = Self.loadShortcut(
+            from: defaults,
+            key: Key.handsFreeShortcut,
+            fallback: .defaultHandsFree
+        )
+        pushToTalkShortcut = savedPushToTalk
+        handsFreeShortcut = savedHandsFree == savedPushToTalk ? .defaultHandsFree : savedHandsFree
+    }
+
+    func restoreDefaultShortcuts() {
+        pushToTalkShortcut = .defaultPushToTalk
+        handsFreeShortcut = .defaultHandsFree
+    }
+
+    private func save(_ shortcut: HotkeyShortcut, forKey key: String) {
+        guard let data = try? PropertyListEncoder().encode(shortcut) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    private static func loadShortcut(
+        from defaults: UserDefaults,
+        key: String,
+        fallback: HotkeyShortcut
+    ) -> HotkeyShortcut {
+        guard let data = defaults.data(forKey: key),
+              let shortcut = try? PropertyListDecoder().decode(HotkeyShortcut.self, from: data),
+              shortcut.validationMessage == nil else {
+            return fallback
+        }
+        return shortcut
     }
 }

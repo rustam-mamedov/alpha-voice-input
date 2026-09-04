@@ -1,6 +1,11 @@
 import AppKit
 import SwiftUI
 
+private enum ShortcutKind: Equatable {
+    case pushToTalk
+    case handsFree
+}
+
 private struct SettingsCard<Content: View>: View {
     let title: String
     let systemImage: String
@@ -35,11 +40,16 @@ struct SettingsView: View {
     let keychain: KeychainService
     let transcriber: TranscriptionService
     let onRetryHotkey: () -> Void
+    let onShortcutCaptureChanged: (Bool) -> Void
     let onOpenUsageInsights: () -> Void
 
     @State private var apiKey = ""
     @State private var keyStatus = ""
     @State private var isTestingKey = false
+    @State private var editingShortcut: ShortcutKind?
+    @State private var shortcutPreview: HotkeyShortcut?
+    @State private var shortcutMessage = ""
+    @State private var shortcutMessageIsError = false
 
     var body: some View {
         ScrollViewReader { scrollProxy in
@@ -47,13 +57,14 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     hero.id("settings-top")
 
+                    shortcutCard
+
                     HStack(alignment: .top, spacing: 14) {
-                        shortcutCard
                         behaviorCard
+                        languageCard
                     }
 
                     openAICard
-                    languageCard
                     analyticsCard
                     permissionsCard
                 }
@@ -70,6 +81,9 @@ struct SettingsView: View {
         .onAppear {
             apiKey = (try? keychain.loadAPIKey()) ?? ""
             permissions.refresh()
+        }
+        .onDisappear {
+            onShortcutCaptureChanged(false)
         }
     }
 
@@ -95,9 +109,11 @@ struct SettingsView: View {
             Spacer()
 
             VStack(spacing: 5) {
-                Text("fn ⇧  /  fn ⌃")
+                Text("\(settings.pushToTalkShortcut.compactDisplayString)  /  \(settings.handsFreeShortcut.compactDisplayString)")
                     .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                    .frame(width: 124, height: 45)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .frame(width: 142, height: 45)
                     .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
                     .overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(0.20)))
                     .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
@@ -130,43 +146,136 @@ struct SettingsView: View {
     }
 
     private var shortcutCard: some View {
-        SettingsCard(title: "GLOBAL SHORTCUT", systemImage: "keyboard") {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Push to talk")
-                        .font(.headline)
-                    Text("Hold Fn + Shift anywhere, release to insert.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Text("fn  ⇧")
-                    .font(.body.monospaced().bold())
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        SettingsCard(title: "VOICE SHORTCUTS", systemImage: "keyboard.badge.ellipsis") {
+            VStack(spacing: 10) {
+                shortcutRow(
+                    kind: .pushToTalk,
+                    title: "Push to talk",
+                    detail: "Hold while speaking, then release to insert",
+                    systemImage: "waveform.circle.fill",
+                    accent: .cyan,
+                    shortcut: settings.pushToTalkShortcut
+                )
+                shortcutRow(
+                    kind: .handsFree,
+                    title: "Hands-free",
+                    detail: "Tap to start · Enter to finish · Escape to cancel",
+                    systemImage: "mic.circle.fill",
+                    accent: .indigo,
+                    shortcut: settings.handsFreeShortcut
+                )
             }
-            Divider()
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Hands-free dictation")
-                        .font(.headline)
-                    Text("Tap once to start. Enter or Fn + Control finishes; Escape cancels.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+
+            HStack(spacing: 8) {
+                Image(systemName: shortcutMessageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(shortcutMessageIsError ? .orange : .green)
+                    .opacity(shortcutMessage.isEmpty ? 0 : 1)
+                Text(shortcutMessage.isEmpty
+                     ? "Use an F-key, a key plus a modifier, or two modifier keys together."
+                     : shortcutMessage)
+                    .font(.caption)
+                    .foregroundStyle(shortcutMessage.isEmpty ? .tertiary : .secondary)
+                    .animation(.easeOut(duration: 0.18), value: shortcutMessage)
                 Spacer()
-                Text("fn  ⌃")
-                    .font(.body.monospaced().bold())
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                Button("Restore Defaults") {
+                    settings.restoreDefaultShortcuts()
+                    editingShortcut = nil
+                    shortcutPreview = nil
+                    onShortcutCaptureChanged(false)
+                    showShortcutMessage("Default shortcuts restored.", isError: false)
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
             }
-            Text("Either Shift key works. Other function and media keys keep their normal behavior.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+
+            KeyboardShortcutCaptureView(
+                activeKind: editingShortcut,
+                otherShortcut: editingShortcut == .pushToTalk
+                    ? settings.handsFreeShortcut
+                    : settings.pushToTalkShortcut,
+                onPreview: { shortcutPreview = $0 },
+                onCommit: commitShortcut,
+                onCancel: cancelShortcutCapture,
+                onError: { showShortcutMessage($0, isError: true) }
+            )
+            .frame(width: 0, height: 0)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func shortcutRow(
+        kind: ShortcutKind,
+        title: String,
+        detail: String,
+        systemImage: String,
+        accent: Color,
+        shortcut: HotkeyShortcut
+    ) -> some View {
+        let isEditing = editingShortcut == kind
+        let shownShortcut = isEditing ? shortcutPreview : shortcut
+
+        return HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(accent)
+                .frame(width: 43, height: 43)
+                .background(accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                Text(isEditing ? "Press your new combination now" : detail)
+                    .font(.caption)
+                    .foregroundStyle(isEditing ? accent : .secondary)
+            }
+            Spacer(minLength: 12)
+
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
+                    let nextKind: ShortcutKind? = isEditing ? nil : kind
+                    editingShortcut = nextKind
+                    shortcutPreview = nil
+                    shortcutMessage = ""
+                    onShortcutCaptureChanged(nextKind != nil)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if isEditing {
+                        Circle()
+                            .fill(accent)
+                            .frame(width: 7, height: 7)
+                            .shadow(color: accent.opacity(0.7), radius: 5)
+                    }
+                    Text(shownShortcut?.displayString ?? "Press keys…")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(isEditing ? accent : .primary)
+                        .lineLimit(1)
+                        .frame(minWidth: 92)
+                    Image(systemName: isEditing ? "xmark" : "pencil")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 13)
+                .frame(height: 38)
+                .background(
+                    isEditing ? accent.opacity(0.12) : Color.primary.opacity(0.055),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(isEditing ? accent.opacity(0.55) : Color.primary.opacity(0.09))
+                }
+            }
+            .buttonStyle(.plain)
+            .help(isEditing ? "Cancel shortcut recording" : "Change \(title.lowercased()) shortcut")
+        }
+        .padding(12)
+        .background(Color.primary.opacity(isEditing ? 0.055 : 0.025), in: RoundedRectangle(cornerRadius: 15))
+        .overlay {
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(isEditing ? accent.opacity(0.24) : Color.primary.opacity(0.05))
+        }
+        .animation(.easeOut(duration: 0.18), value: isEditing)
     }
 
     private var behaviorCard: some View {
@@ -345,6 +454,32 @@ struct SettingsView: View {
         }
     }
 
+    private func commitShortcut(_ shortcut: HotkeyShortcut) {
+        guard let editingShortcut else { return }
+        switch editingShortcut {
+        case .pushToTalk:
+            settings.pushToTalkShortcut = shortcut
+        case .handsFree:
+            settings.handsFreeShortcut = shortcut
+        }
+        self.editingShortcut = nil
+        shortcutPreview = nil
+        onShortcutCaptureChanged(false)
+        showShortcutMessage("Saved — the new shortcut is active everywhere.", isError: false)
+    }
+
+    private func cancelShortcutCapture() {
+        editingShortcut = nil
+        shortcutPreview = nil
+        shortcutMessage = ""
+        onShortcutCaptureChanged(false)
+    }
+
+    private func showShortcutMessage(_ message: String, isError: Bool) {
+        shortcutMessageIsError = isError
+        shortcutMessage = message
+    }
+
     private func saveKey() {
         do {
             try keychain.saveAPIKey(apiKey)
@@ -364,5 +499,148 @@ struct SettingsView: View {
         } catch {
             keyStatus = error.localizedDescription
         }
+    }
+}
+
+private struct KeyboardShortcutCaptureView: NSViewRepresentable {
+    let activeKind: ShortcutKind?
+    let otherShortcut: HotkeyShortcut
+    let onPreview: (HotkeyShortcut?) -> Void
+    let onCommit: (HotkeyShortcut) -> Void
+    let onCancel: () -> Void
+    let onError: (String) -> Void
+
+    func makeNSView(context: Context) -> ShortcutCaptureNSView {
+        let view = ShortcutCaptureNSView()
+        update(view)
+        return view
+    }
+
+    func updateNSView(_ nsView: ShortcutCaptureNSView, context: Context) {
+        update(nsView)
+        guard nsView.activeKind != activeKind else { return }
+        nsView.activeKind = activeKind
+        nsView.candidateModifiers = []
+        if activeKind != nil {
+            DispatchQueue.main.async { [weak nsView] in
+                nsView?.window?.makeFirstResponder(nsView)
+            }
+        } else if nsView.window?.firstResponder === nsView {
+            nsView.window?.makeFirstResponder(nil)
+        }
+    }
+
+    private func update(_ view: ShortcutCaptureNSView) {
+        view.otherShortcut = otherShortcut
+        view.onPreview = onPreview
+        view.onCommit = onCommit
+        view.onCancel = onCancel
+        view.onError = onError
+    }
+}
+
+private final class ShortcutCaptureNSView: NSView {
+    var activeKind: ShortcutKind?
+    var otherShortcut = HotkeyShortcut.defaultHandsFree
+    var candidateModifiers: ShortcutModifiers = []
+    var onPreview: ((HotkeyShortcut?) -> Void)?
+    var onCommit: ((HotkeyShortcut) -> Void)?
+    var onCancel: (() -> Void)?
+    var onError: ((String) -> Void)?
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        guard activeKind != nil else {
+            super.keyDown(with: event)
+            return
+        }
+        _ = captureKey(event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard activeKind != nil else { return super.performKeyEquivalent(with: event) }
+        return captureKey(event)
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        guard activeKind != nil else {
+            super.flagsChanged(with: event)
+            return
+        }
+
+        let modifiers = Self.modifiers(from: event.modifierFlags)
+        if !modifiers.isEmpty {
+            if modifiers.count >= candidateModifiers.count {
+                candidateModifiers = modifiers
+            }
+            onPreview?(HotkeyShortcut(modifiers: candidateModifiers))
+        } else if !candidateModifiers.isEmpty {
+            let shortcut = HotkeyShortcut(modifiers: candidateModifiers)
+            candidateModifiers = []
+            validateAndCommit(shortcut)
+        }
+    }
+
+    private func captureKey(_ event: NSEvent) -> Bool {
+        guard !event.isARepeat else { return true }
+        let modifiers = Self.modifiers(from: event.modifierFlags)
+        let keyCode = Int64(event.keyCode)
+
+        if keyCode == 53 && modifiers.isEmpty {
+            onCancel?()
+            return true
+        }
+
+        let shortcut = HotkeyShortcut(
+            modifiers: modifiers,
+            keyCode: keyCode,
+            keyLabel: Self.keyLabel(for: event)
+        )
+        candidateModifiers = []
+        onPreview?(shortcut)
+        validateAndCommit(shortcut)
+        return true
+    }
+
+    private func validateAndCommit(_ shortcut: HotkeyShortcut) {
+        if let message = shortcut.validationMessage {
+            onPreview?(nil)
+            onError?(message)
+            return
+        }
+        if shortcut == otherShortcut {
+            onPreview?(nil)
+            onError?("That combination is already assigned to the other voice mode.")
+            return
+        }
+        onCommit?(shortcut)
+    }
+
+    private static func modifiers(from flags: NSEvent.ModifierFlags) -> ShortcutModifiers {
+        var modifiers: ShortcutModifiers = []
+        if flags.contains(.function) { modifiers.insert(.function) }
+        if flags.contains(.control) { modifiers.insert(.control) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.command) { modifiers.insert(.command) }
+        return modifiers
+    }
+
+    private static func keyLabel(for event: NSEvent) -> String {
+        let names: [UInt16: String] = [
+            36: "↩", 48: "Tab", 49: "Space", 51: "⌫", 53: "Esc", 71: "Clear",
+            76: "Enter", 117: "⌦", 115: "Home", 119: "End", 116: "Page Up", 121: "Page Down",
+            123: "←", 124: "→", 125: "↓", 126: "↑",
+            122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
+            98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
+            105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18",
+            80: "F19", 90: "F20"
+        ]
+        if let name = names[event.keyCode] { return name }
+        let characters = event.charactersIgnoringModifiers?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased() ?? ""
+        return characters.isEmpty ? "Key \(event.keyCode)" : characters
     }
 }

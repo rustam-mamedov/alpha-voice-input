@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 
 @MainActor
@@ -46,6 +47,7 @@ final class AppCoordinator {
     private var targetApplication: NSRunningApplication?
     private var resetTask: Task<Void, Never>?
     private var activeUsageSession: ActiveUsageSession?
+    private var settingsCancellables = Set<AnyCancellable>()
 
     init(
         model: AppModel,
@@ -69,6 +71,13 @@ final class AppCoordinator {
         hotkey.onAvailabilityChanged = { [weak self] available in
             Task { @MainActor in self?.model.hotkeyAvailable = available }
         }
+        settings.$pushToTalkShortcut
+            .combineLatest(settings.$handsFreeShortcut)
+            .sink { [weak self] pushToTalk, handsFree in
+                self?.hotkey.pushToTalkShortcut = pushToTalk
+                self?.hotkey.handsFreeShortcut = handsFree
+            }
+            .store(in: &settingsCancellables)
         recorder.onLevelChange = { [weak self] level in
             self?.model.audioLevel = Double(level)
         }
@@ -84,6 +93,10 @@ final class AppCoordinator {
     func retryHotkey() {
         hotkey.stop()
         startHotkey()
+    }
+
+    func setShortcutCaptureActive(_ isActive: Bool) {
+        hotkey.isSuspended = isActive
     }
 
     func shutdown() {

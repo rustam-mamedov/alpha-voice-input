@@ -31,6 +31,7 @@ private struct LiveWaveform: View {
 
 struct RecordingIndicatorView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var settings: AppSettings
 
     var body: some View {
         HStack(spacing: 13) {
@@ -46,7 +47,9 @@ struct RecordingIndicatorView: View {
             Spacer(minLength: 8)
 
             if model.phase == .listening {
-                Text(model.isHandsFreeRecording ? "fn ⌃" : "fn ⇧")
+                Text(model.isHandsFreeRecording
+                     ? settings.handsFreeShortcut.compactDisplayString
+                     : settings.pushToTalkShortcut.compactDisplayString)
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
@@ -111,12 +114,13 @@ struct RecordingIndicatorView: View {
         case .listening:
             return model.isHandsFreeRecording
                 ? "Enter to finish · Esc to cancel"
-                : "Release Fn + Shift when you’re done"
+                : "Release the shortcut when you’re done"
         case .transcribing: return "Preserving every spoken language"
         case .inserting: return "Returning to your text field"
         case .success: return "Ready for the next thought"
         case .error: return "Open the menu for Settings"
-        case .idle: return "Hold Fn + Shift or tap Fn + Control"
+        case .idle:
+            return "Hold \(settings.pushToTalkShortcut.compactDisplayString) or tap \(settings.handsFreeShortcut.compactDisplayString)"
         }
     }
 }
@@ -126,8 +130,8 @@ final class OverlayController {
     private let panel: NSPanel
     private var cancellable: AnyCancellable?
 
-    init(model: AppModel) {
-        let hosting = NSHostingController(rootView: RecordingIndicatorView(model: model))
+    init(model: AppModel, settings: AppSettings) {
+        let hosting = NSHostingController(rootView: RecordingIndicatorView(model: model, settings: settings))
         hosting.view.frame = NSRect(x: 0, y: 0, width: 392, height: 110)
         panel = NSPanel(
             contentRect: hosting.view.frame,

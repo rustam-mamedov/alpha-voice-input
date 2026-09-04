@@ -325,13 +325,13 @@ struct OnboardingView: View {
             HStack(spacing: 14) {
                 shortcutCard(
                     title: "Quick dictation",
-                    shortcut: "fn  ⇧",
+                    shortcut: settings.pushToTalkShortcut.displayString,
                     accent: .cyan,
                     lines: ["Hold to start", "Speak naturally", "Release to insert"]
                 )
                 shortcutCard(
                     title: "Hands-free",
-                    shortcut: "fn  ⌃",
+                    shortcut: settings.handsFreeShortcut.displayString,
                     accent: .indigo,
                     lines: ["Tap once to start", "Enter to finish", "Escape to cancel"]
                 )
@@ -357,7 +357,7 @@ struct OnboardingView: View {
                 practiceSucceeded ? "That’s it — you’re live!" : "Your first voice input",
                 practiceSucceeded
                     ? "Alpha heard you, transcribed the audio, and returned the text right here. The same flow now works across your Mac."
-                    : "Click the field, hold Fn + Shift, say a sentence, then release. Watch your words appear without touching the keyboard.",
+                    : "Click the field, hold \(settings.pushToTalkShortcut.compactDisplayString), say a sentence, then release. Watch your words appear without touching the keyboard.",
                 practiceSucceeded ? "checkmark.seal.fill" : "waveform.badge.mic",
                 practiceSucceeded ? .green : .cyan
             )
@@ -389,7 +389,7 @@ struct OnboardingView: View {
             .shadow(color: (practiceSucceeded ? Color.green : Color.cyan).opacity(0.08), radius: 18, y: 6)
 
             HStack {
-                Label("Hold fn ⇧", systemImage: "hand.tap.fill")
+                Label("Hold \(settings.pushToTalkShortcut.compactDisplayString)", systemImage: "hand.tap.fill")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .padding(.horizontal, 13)
                     .padding(.vertical, 8)

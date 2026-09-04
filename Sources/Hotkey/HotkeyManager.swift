@@ -1,6 +1,89 @@
 import CoreGraphics
 import Foundation
 
+struct ShortcutModifiers: OptionSet, Codable, Hashable {
+    let rawValue: UInt
+
+    static let function = Self(rawValue: 1 << 0)
+    static let control = Self(rawValue: 1 << 1)
+    static let option = Self(rawValue: 1 << 2)
+    static let shift = Self(rawValue: 1 << 3)
+    static let command = Self(rawValue: 1 << 4)
+    static let supported: Self = [.function, .control, .option, .shift, .command]
+
+    init(rawValue: UInt) { self.rawValue = rawValue }
+
+    init(eventFlags: CGEventFlags) {
+        var value: Self = []
+        if eventFlags.contains(.maskSecondaryFn) { value.insert(.function) }
+        if eventFlags.contains(.maskControl) { value.insert(.control) }
+        if eventFlags.contains(.maskAlternate) { value.insert(.option) }
+        if eventFlags.contains(.maskShift) { value.insert(.shift) }
+        if eventFlags.contains(.maskCommand) { value.insert(.command) }
+        self = value
+    }
+
+    var count: Int { rawValue.nonzeroBitCount }
+
+    var displayParts: [String] {
+        var parts: [String] = []
+        if contains(.function) { parts.append("fn") }
+        if contains(.control) { parts.append("⌃") }
+        if contains(.option) { parts.append("⌥") }
+        if contains(.shift) { parts.append("⇧") }
+        if contains(.command) { parts.append("⌘") }
+        return parts
+    }
+}
+
+struct HotkeyShortcut: Codable, Equatable, Hashable {
+    let modifiers: ShortcutModifiers
+    let keyCode: Int64?
+    let keyLabel: String?
+
+    static let defaultPushToTalk = Self(modifiers: [.function, .shift])
+    static let defaultHandsFree = Self(modifiers: [.function, .control])
+
+    init(modifiers: ShortcutModifiers, keyCode: Int64? = nil, keyLabel: String? = nil) {
+        self.modifiers = modifiers.intersection(.supported)
+        self.keyCode = keyCode
+        self.keyLabel = keyLabel
+    }
+
+    var displayString: String {
+        (modifiers.displayParts + (keyLabel.map { [$0] } ?? [])).joined(separator: "  ")
+    }
+
+    var compactDisplayString: String {
+        (modifiers.displayParts + (keyLabel.map { [$0] } ?? [])).joined(separator: " ")
+    }
+
+    var isModifierOnly: Bool { keyCode == nil }
+
+    var validationMessage: String? {
+        if let keyCode, Self.reservedKeyCodes.contains(keyCode) {
+            return "Enter and Escape are reserved for hands-free controls."
+        }
+        if isModifierOnly && modifiers.count < 2 {
+            return "Press at least two modifier keys together."
+        }
+        if !isModifierOnly && modifiers.isEmpty && !Self.functionKeyCodes.contains(keyCode ?? -1) {
+            return "Add a modifier such as Command, Option, Control, Shift, or Fn."
+        }
+        return nil
+    }
+
+    func matches(flags: CGEventFlags, keyCode eventKeyCode: Int64? = nil) -> Bool {
+        ShortcutModifiers(eventFlags: flags) == modifiers && keyCode == eventKeyCode
+    }
+
+    private static let reservedKeyCodes: Set<Int64> = [36, 53, 76]
+    private static let functionKeyCodes: Set<Int64> = [
+        64, 79, 80, 90, 96, 97, 98, 99, 100, 101,
+        103, 105, 106, 107, 109, 111, 113, 118, 120, 122
+    ]
+}
+
 final class HotkeyManager {
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
@@ -10,6 +93,23 @@ final class HotkeyManager {
     var onAvailabilityChanged: ((Bool) -> Void)?
     var escapeCancelsHandsFree = false
     var enterFinishesHandsFree = false
+    var isSuspended = false {
+        didSet {
+            guard isSuspended else { return }
+            if pushToTalkPressed {
+                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
+            }
+            pushToTalkPressed = false
+            handsFreePressed = false
+        }
+    }
+
+    var pushToTalkShortcut: HotkeyShortcut = .defaultPushToTalk {
+        didSet { pushToTalkPressed = false }
+    }
+    var handsFreeShortcut: HotkeyShortcut = .defaultHandsFree {
+        didSet { handsFreePressed = false }
+    }
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -53,7 +153,7 @@ final class HotkeyManager {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         onAvailabilityChanged?(true)
-        Log.hotkey.info("Global shortcuts and hands-free Enter/Escape controls started")
+        Log.hotkey.info("Configurable global shortcuts and hands-free Enter/Escape controls started")
         return true
     }
 
@@ -77,14 +177,17 @@ final class HotkeyManager {
             return Unmanaged.passUnretained(event)
         }
 
-        if (type == .keyDown || type == .keyUp),
-           Self.isEscapeKeyCode(event.getIntegerValueField(.keyboardEventKeycode)) {
+        guard !isSuspended else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        if (type == .keyDown || type == .keyUp), Self.isEscapeKeyCode(keyCode) {
             if type == .keyDown && escapeCancelsHandsFree {
                 if !cancellingEscapePressed {
                     cancellingEscapePressed = true
                     DispatchQueue.main.async { [weak self] in self?.onHandsFreeCancel?() }
                 }
-                // Do not forward the cancelling Escape to the app receiving dictation.
                 return nil
             }
             if type == .keyUp && cancellingEscapePressed {
@@ -93,14 +196,12 @@ final class HotkeyManager {
             }
         }
 
-        if (type == .keyDown || type == .keyUp),
-           Self.isEnterKeyCode(event.getIntegerValueField(.keyboardEventKeycode)) {
+        if (type == .keyDown || type == .keyUp), Self.isEnterKeyCode(keyCode) {
             if type == .keyDown && enterFinishesHandsFree {
                 if !finishingEnterPressed {
                     finishingEnterPressed = true
                     DispatchQueue.main.async { [weak self] in self?.onHandsFreeFinish?() }
                 }
-                // Finish recording without submitting anything already in the target app.
                 return nil
             }
             if type == .keyUp && finishingEnterPressed {
@@ -109,44 +210,96 @@ final class HotkeyManager {
             }
         }
 
-        guard type == .flagsChanged else {
+        if type == .flagsChanged {
+            handleModifierOnlyShortcuts(flags: event.flags)
+            releaseKeyedShortcutsIfModifiersChanged(flags: event.flags)
             return Unmanaged.passUnretained(event)
         }
 
-        let pushToTalkIsHeld = Self.isPushToTalkActive(flags: event.flags)
-        if pushToTalkIsHeld && !pushToTalkPressed {
-            pushToTalkPressed = true
-            DispatchQueue.main.async { [weak self] in self?.onKeyDown?() }
-        } else if !pushToTalkIsHeld && pushToTalkPressed {
+        guard type == .keyDown || type == .keyUp else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        var shouldConsume = false
+        if pushToTalkShortcut.keyCode == keyCode {
+            if type == .keyDown && pushToTalkShortcut.matches(flags: event.flags, keyCode: keyCode) {
+                shouldConsume = true
+                if !pushToTalkPressed {
+                    pushToTalkPressed = true
+                    DispatchQueue.main.async { [weak self] in self?.onKeyDown?() }
+                }
+            } else if type == .keyUp && pushToTalkPressed {
+                shouldConsume = true
+                pushToTalkPressed = false
+                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
+            }
+        }
+
+        if handsFreeShortcut.keyCode == keyCode {
+            if type == .keyDown && handsFreeShortcut.matches(flags: event.flags, keyCode: keyCode) {
+                shouldConsume = true
+                if !handsFreePressed {
+                    handsFreePressed = true
+                    DispatchQueue.main.async { [weak self] in self?.onHandsFreeToggle?() }
+                }
+            } else if type == .keyUp && handsFreePressed {
+                shouldConsume = true
+                handsFreePressed = false
+            }
+        }
+
+        return shouldConsume ? nil : Unmanaged.passUnretained(event)
+    }
+
+    private func handleModifierOnlyShortcuts(flags: CGEventFlags) {
+        if pushToTalkShortcut.isModifierOnly {
+            let active = pushToTalkShortcut.matches(flags: flags)
+            if active && !pushToTalkPressed {
+                pushToTalkPressed = true
+                DispatchQueue.main.async { [weak self] in self?.onKeyDown?() }
+            } else if !active && pushToTalkPressed {
+                pushToTalkPressed = false
+                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
+            }
+        }
+
+        if handsFreeShortcut.isModifierOnly {
+            let active = handsFreeShortcut.matches(flags: flags)
+            if active && !handsFreePressed {
+                handsFreePressed = true
+                DispatchQueue.main.async { [weak self] in self?.onHandsFreeToggle?() }
+            } else if !active {
+                handsFreePressed = false
+            }
+        }
+    }
+
+    private func releaseKeyedShortcutsIfModifiersChanged(flags: CGEventFlags) {
+        let currentModifiers = ShortcutModifiers(eventFlags: flags)
+        if !pushToTalkShortcut.isModifierOnly,
+           pushToTalkPressed,
+           currentModifiers != pushToTalkShortcut.modifiers {
             pushToTalkPressed = false
             DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
         }
-
-        let handsFreeIsHeld = Self.isHandsFreeToggleActive(flags: event.flags)
-        if handsFreeIsHeld && !handsFreePressed {
-            handsFreePressed = true
-            DispatchQueue.main.async { [weak self] in self?.onHandsFreeToggle?() }
-        } else if !handsFreeIsHeld {
+        if !handsFreeShortcut.isModifierOnly,
+           handsFreePressed,
+           currentModifiers != handsFreeShortcut.modifiers {
             handsFreePressed = false
         }
-
-        // Modifier events must keep flowing so Shift never appears stuck in the focused app.
-        return Unmanaged.passUnretained(event)
     }
 
     static func isPushToTalkActive(flags: CGEventFlags) -> Bool {
-        flags.contains(.maskSecondaryFn) && flags.contains(.maskShift)
-            && !flags.contains(.maskControl)
+        HotkeyShortcut.defaultPushToTalk.matches(flags: flags)
     }
 
     static func isHandsFreeToggleActive(flags: CGEventFlags) -> Bool {
-        flags.contains(.maskSecondaryFn) && flags.contains(.maskControl)
-            && !flags.contains(.maskShift)
+        HotkeyShortcut.defaultHandsFree.matches(flags: flags)
     }
 
     static func isEscapeKeyCode(_ keyCode: Int64) -> Bool { keyCode == 53 }
 
     static func isEnterKeyCode(_ keyCode: Int64) -> Bool {
-        keyCode == 36 || keyCode == 76 // Return and numeric-keypad Enter
+        keyCode == 36 || keyCode == 76
     }
 }

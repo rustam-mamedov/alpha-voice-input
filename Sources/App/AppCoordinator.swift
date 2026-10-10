@@ -23,7 +23,7 @@ final class AppCoordinator {
         let targetApplication: String?
         let targetBundleIdentifier: String?
         let languageMode: String
-        let smartCleanupEnabled: Bool
+        var smartCleanupEnabled: Bool
         let mediaPauseEnabled: Bool
         var mediaWasPaused: Bool
     }
@@ -71,6 +71,7 @@ final class AppCoordinator {
         hotkey.onHandsFreeToggle = { [weak self] in self?.handleHandsFreeToggle() }
         hotkey.onHandsFreeFinish = { [weak self] in self?.finishHandsFreeFromKeyboard() }
         hotkey.onHandsFreeCancel = { [weak self] in self?.cancelHandsFreeRecording() }
+        hotkey.onInputModeToggle = { [weak self] in self?.toggleRecordingInputMode() }
         hotkey.onAvailabilityChanged = { [weak self] available in
             Task { @MainActor in self?.model.hotkeyAvailable = available }
         }
@@ -171,6 +172,7 @@ final class AppCoordinator {
             try Task.checkCancellation()
             guard recordingMode != nil else { throw CancellationError() }
             model.phase = .listening
+            hotkey.controlTapSwitchesInputMode = recordingMode == .handsFree
             sounds.playStart(enabled: settings.soundsEnabled)
             if recordingMode == .pushToTalk && !pushToTalkIsHeld { finishRecording() }
         } catch is CancellationError {
@@ -191,6 +193,18 @@ final class AppCoordinator {
         pushToTalkIsHeld = false
         guard recordingMode == .pushToTalk else { return }
         if model.phase == .listening { finishRecording() }
+    }
+
+    private func toggleRecordingInputMode() {
+        guard recordingMode == .handsFree, model.phase == .listening,
+              var configuration = inputConfiguration else { return }
+        configuration.toggleInputMode()
+        inputConfiguration = configuration
+        model.sessionInputMode = configuration.inputMode
+        if var session = activeUsageSession {
+            session.smartCleanupEnabled = configuration.smartCleanup
+            activeUsageSession = session
+        }
     }
 
     private func handleHandsFreeToggle() {
@@ -411,6 +425,7 @@ final class AppCoordinator {
         inputConfiguration = nil
         hotkey.escapeCancelsHandsFree = false
         hotkey.enterFinishesHandsFree = false
+        hotkey.controlTapSwitchesInputMode = false
         pushToTalkIsHeld = false
         model.isHandsFreeRecording = false
     }

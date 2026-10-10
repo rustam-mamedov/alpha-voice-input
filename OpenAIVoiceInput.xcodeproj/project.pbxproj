@@ -10,6 +10,7 @@
 		11C2693DF42B5FD605656E97 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8254857C3762DE213A725BBB /* Log.swift */; };
 		170EE60BAE501A7A4872DFA6 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7E621F54A5DF3105333B9F /* OnboardingView.swift */; };
 		237ADCA28D719392A8D5DCA5 /* UsageInsightsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CCB98EEEAFD40A566A14B50 /* UsageInsightsWindowController.swift */; };
+		2BF2B7B88849B8F13E5C7EE0 /* RecordingModeToggleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB9F54E68D6866F0D8C0C88 /* RecordingModeToggleTests.swift */; };
 		2E5B41678454C91B276A5126 /* TranscriptionHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94AAC2B013434DD7407D2595 /* TranscriptionHistoryStore.swift */; };
 		2FCDA59CB0F257111D00C2A2 /* OpenAIVoiceInputApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022F54F5BB9FC66A3B957731 /* OpenAIVoiceInputApp.swift */; };
 		373BCF3E1E99E0829F638B03 /* AppWindowPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B128DAD02D01A035A59D496 /* AppWindowPresenter.swift */; };
@@ -80,6 +81,7 @@
 		9AE428CC64318FDD7B911DFB /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		9D299357493EF80577B64C9A /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
 		9EAB1DE65505262F89763D46 /* ApplicationMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationMenu.swift; sourceTree = "<group>"; };
+		AAB9F54E68D6866F0D8C0C88 /* RecordingModeToggleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingModeToggleTests.swift; sourceTree = "<group>"; };
 		D24B1942CC3440DC6FA8534E /* OpenAIVoiceInputTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenAIVoiceInputTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D3817D1DC3E878F881DFB50E /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		E1C801ADACB1859ABE110652 /* PromptInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptInputTests.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 			children = (
 				78DB7D4E0FB210E9853D7395 /* OpenAIVoiceInputTests.swift */,
 				E1C801ADACB1859ABE110652 /* PromptInputTests.swift */,
+				AAB9F54E68D6866F0D8C0C88 /* RecordingModeToggleTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -361,6 +364,7 @@
 			files = (
 				6F4BC15ED3A197378A131E4E /* OpenAIVoiceInputTests.swift in Sources */,
 				59611D6F76F608B0CC423608 /* PromptInputTests.swift in Sources */,
+				2BF2B7B88849B8F13E5C7EE0 /* RecordingModeToggleTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -502,13 +506,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/OpenAIVoiceInput.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput;
 				PRODUCT_MODULE_NAME = OpenAIVoiceInput;
 				PRODUCT_NAME = "Alpha Voice Input";
@@ -522,13 +526,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/OpenAIVoiceInput.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput;
 				PRODUCT_MODULE_NAME = OpenAIVoiceInput;
 				PRODUCT_NAME = "Alpha Voice Input";

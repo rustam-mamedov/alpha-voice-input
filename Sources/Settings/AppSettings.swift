@@ -15,15 +15,20 @@ enum InputMode: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 struct DictationConfiguration: Equatable {
-    let inputMode: InputMode
+    private(set) var inputMode: InputMode
     let languageMode: LanguageMode
-    let smartCleanup: Bool
+    private let dictationCleanup: Bool
+    var smartCleanup: Bool { inputMode == .dictation && dictationCleanup }
 
     @MainActor
     init(settings: AppSettings) {
         inputMode = settings.inputMode
         languageMode = settings.languageMode
-        smartCleanup = inputMode == .dictation && settings.smartCleanup
+        dictationCleanup = settings.smartCleanup
+    }
+
+    mutating func toggleInputMode() {
+        inputMode = inputMode == .dictation ? .promptInput : .dictation
     }
 }
 

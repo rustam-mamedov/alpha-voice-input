@@ -311,6 +311,9 @@ struct SettingsView: View {
             Text("Applies to your next recording, with either shortcut. You can also switch from the menu bar.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
+            Text("During hands-free listening, tap Control alone to switch mode for that recording. Your saved default stays unchanged.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             if settings.inputMode == .promptInput {
                 Text("Uses an additional OpenAI request with your API key, which adds processing time and API usage. Only this transcription is sent; screen content and history are not included. If polishing fails, the original text is inserted.")
                     .font(.caption2)

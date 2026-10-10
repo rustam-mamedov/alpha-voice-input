@@ -42,9 +42,16 @@ struct RecordingIndicatorView: View {
                      ? "Listening · \(model.sessionInputMode.title)"
                      : model.phase.title)
                     .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(subtitle)
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
+                if model.phase == .listening && model.isHandsFreeRecording {
+                    Text("Tap Control to switch mode")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 8)
 
@@ -62,7 +69,7 @@ struct RecordingIndicatorView: View {
         }
         .foregroundStyle(.primary)
         .padding(.horizontal, 15)
-        .frame(width: 348, height: 66)
+        .frame(width: 348, height: model.phase == .listening && model.isHandsFreeRecording ? 84 : 66)
         .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 21, style: .continuous)
@@ -78,6 +85,7 @@ struct RecordingIndicatorView: View {
         .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
         .padding(22)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: model.phase)
+        .animation(.easeOut(duration: 0.15), value: model.sessionInputMode)
     }
 
     @ViewBuilder
@@ -138,7 +146,7 @@ final class OverlayController {
 
     init(model: AppModel, settings: AppSettings) {
         let hosting = NSHostingController(rootView: RecordingIndicatorView(model: model, settings: settings))
-        hosting.view.frame = NSRect(x: 0, y: 0, width: 392, height: 110)
+        hosting.view.frame = NSRect(x: 0, y: 0, width: 392, height: 128)
         panel = NSPanel(
             contentRect: hosting.view.frame,
             styleMask: [.borderless, .nonactivatingPanel],

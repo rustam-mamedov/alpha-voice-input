@@ -333,7 +333,7 @@ struct OnboardingView: View {
                     title: "Hands-free",
                     shortcut: settings.handsFreeShortcut.displayString,
                     accent: .indigo,
-                    lines: ["Tap once to start", "Enter to finish", "Escape to cancel"]
+                    lines: ["Tap once to start", "Tap Control to switch mode", "Enter to finish · Escape to cancel"]
                 )
             }
 

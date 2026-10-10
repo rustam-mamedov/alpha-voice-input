@@ -84,18 +84,83 @@ struct HotkeyShortcut: Codable, Equatable, Hashable {
     ]
 }
 
+struct ControlTapGesture {
+    static let maximumDuration: TimeInterval = 0.6
+    static let controlKeyCodes: Set<Int64> = [59, 62]
+    static let mouseEventTypes: [CGEventType] = [
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+        .otherMouseDown, .otherMouseUp, .leftMouseDragged, .rightMouseDragged,
+        .otherMouseDragged, .scrollWheel
+    ]
+
+    private var previousModifiers: ShortcutModifiers = []
+    private var candidate: (keyCode: Int64, beganAt: TimeInterval)?
+    private var heldKeys = Set<Int64>()
+    private var heldMouseButtons = Set<Int64>()
+
+    mutating func invalidate() { candidate = nil }
+
+    mutating func handle(
+        type: CGEventType, keyCode: Int64, flags: CGEventFlags,
+        time: TimeInterval, enabled: Bool, mouseButton: Int64 = 2
+    ) -> Bool {
+        let modifiers = ShortcutModifiers(eventFlags: flags)
+        let previous = previousModifiers
+        previousModifiers = modifiers
+        // Track held inputs even outside listening so key-first and button-first
+        // Control chords cannot be mistaken for a standalone tap.
+        switch type {
+        case .keyDown: heldKeys.insert(keyCode)
+        case .keyUp: heldKeys.remove(keyCode)
+        case .leftMouseDown, .leftMouseDragged: heldMouseButtons.insert(0)
+        case .leftMouseUp: heldMouseButtons.remove(0)
+        case .rightMouseDown, .rightMouseDragged: heldMouseButtons.insert(1)
+        case .rightMouseUp: heldMouseButtons.remove(1)
+        case .otherMouseDown, .otherMouseDragged: heldMouseButtons.insert(max(2, mouseButton))
+        case .otherMouseUp: heldMouseButtons.remove(max(2, mouseButton))
+        default: break
+        }
+        guard enabled else { invalidate(); return false }
+
+        if type == .flagsChanged {
+            if let candidate {
+                invalidate()
+                let duration = time - candidate.beganAt
+                return modifiers.isEmpty && previous == .control
+                    && keyCode == candidate.keyCode
+                    && duration >= 0 && duration <= Self.maximumDuration
+            }
+            if previous.isEmpty && modifiers == .control && Self.controlKeyCodes.contains(keyCode)
+                && heldKeys.isEmpty && heldMouseButtons.isEmpty {
+                candidate = (keyCode, time)
+            }
+        } else if type == .keyDown || type == .keyUp || Self.mouseEventTypes.contains(type) {
+            invalidate()
+        }
+        return false
+    }
+}
+
 final class HotkeyManager {
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
     var onHandsFreeToggle: (() -> Void)?
     var onHandsFreeFinish: (() -> Void)?
     var onHandsFreeCancel: (() -> Void)?
+    var onInputModeToggle: (() -> Void)?
     var onAvailabilityChanged: ((Bool) -> Void)?
     var escapeCancelsHandsFree = false
     var enterFinishesHandsFree = false
+    var controlTapSwitchesInputMode = false {
+        didSet {
+            guard oldValue != controlTapSwitchesInputMode else { return }
+            invalidateControlTap()
+        }
+    }
     var isSuspended = false {
         didSet {
             guard isSuspended else { return }
+            invalidateControlTap()
             if pushToTalkPressed {
                 DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
             }
@@ -105,10 +170,10 @@ final class HotkeyManager {
     }
 
     var pushToTalkShortcut: HotkeyShortcut = .defaultPushToTalk {
-        didSet { pushToTalkPressed = false }
+        didSet { pushToTalkPressed = false; invalidateControlTap() }
     }
     var handsFreeShortcut: HotkeyShortcut = .defaultHandsFree {
-        didSet { handsFreePressed = false }
+        didSet { handsFreePressed = false; invalidateControlTap() }
     }
 
     private var eventTap: CFMachPort?
@@ -117,17 +182,20 @@ final class HotkeyManager {
     private var handsFreePressed = false
     private var cancellingEscapePressed = false
     private var finishingEnterPressed = false
+    private var controlTap = ControlTapGesture()
+    private var controlTapGeneration: UInt = 0
 
     deinit { stop() }
 
     @discardableResult
     func start() -> Bool {
         guard eventTap == nil else { return true }
-        let mask = (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
+        var mask = (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
             | (CGEventMask(1) << CGEventType.keyDown.rawValue)
             | (CGEventMask(1) << CGEventType.keyUp.rawValue)
             | (CGEventMask(1) << CGEventType.tapDisabledByTimeout.rawValue)
             | (CGEventMask(1) << CGEventType.tapDisabledByUserInput.rawValue)
+        for type in ControlTapGesture.mouseEventTypes { mask |= CGEventMask(1) << type.rawValue }
 
         let pointer = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(
@@ -138,7 +206,7 @@ final class HotkeyManager {
             callback: { proxy, type, event, userInfo in
                 guard let userInfo else { return Unmanaged.passUnretained(event) }
                 let manager = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
-                return manager.handle(proxy: proxy, type: type, event: event)
+                return manager.handle(type: type, event: event)
             },
             userInfo: pointer
         ) else {
@@ -168,20 +236,39 @@ final class HotkeyManager {
         handsFreePressed = false
         cancellingEscapePressed = false
         finishingEnterPressed = false
+        invalidateControlTap()
+        controlTap = ControlTapGesture()
     }
 
-    private func handle(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    // Also used by regression tests with unposted CGEvents; no global event tap required.
+    func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            invalidateControlTap()
             if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
             Log.hotkey.warning("Event tap was disabled and has been re-enabled")
             return Unmanaged.passUnretained(event)
+        }
+
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        let toggled = controlTap.handle(
+            type: type, keyCode: keyCode, flags: event.flags,
+            time: Double(event.timestamp) / 1_000_000_000,
+            enabled: controlTapSwitchesInputMode && !isSuspended,
+            mouseButton: event.getIntegerValueField(.mouseEventButtonNumber)
+        )
+        if toggled {
+            let generation = controlTapGeneration
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.controlTapSwitchesInputMode, !self.isSuspended,
+                      self.controlTapGeneration == generation else { return }
+                self.onInputModeToggle?()
+            }
         }
 
         guard !isSuspended else {
             return Unmanaged.passUnretained(event)
         }
 
-        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         if (type == .keyDown || type == .keyUp), Self.isEscapeKeyCode(keyCode) {
             if type == .keyDown && escapeCancelsHandsFree {
                 if !cancellingEscapePressed {
@@ -287,6 +374,11 @@ final class HotkeyManager {
            currentModifiers != handsFreeShortcut.modifiers {
             handsFreePressed = false
         }
+    }
+
+    private func invalidateControlTap() {
+        controlTap.invalidate()
+        controlTapGeneration &+= 1
     }
 
     static func isPushToTalkActive(flags: CGEventFlags) -> Bool {

@@ -36,6 +36,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 self.rebuildMenu()
             }
             .store(in: &cancellables)
+        model.$sessionInputMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateIcon(for: self.model.phase)
+                self.rebuildMenu()
+            }
+            .store(in: &cancellables)
         rebuildMenu()
     }
 
@@ -63,7 +71,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(status)
         menu.addItem(.separator())
 
-        let modeItem = NSMenuItem(title: "Input mode: \(settings.inputMode.title)", action: nil, keyEquivalent: "")
+        let modeItem = NSMenuItem(title: "Default input mode: \(settings.inputMode.title)", action: nil, keyEquivalent: "")
         let modeMenu = NSMenu()
         for (index, mode) in InputMode.allCases.enumerated() {
             let option = NSMenuItem(title: mode.title, action: #selector(selectInputMode(_:)), keyEquivalent: "")
@@ -96,6 +104,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         )
         handsFree.isEnabled = false
         menu.addItem(handsFree)
+        let modeHint = NSMenuItem(title: "Hands-free: tap Control to switch this recording's mode", action: nil, keyEquivalent: "")
+        modeHint.isEnabled = false
+        menu.addItem(modeHint)
 
         if !model.hotkeyAvailable {
             let retry = NSMenuItem(title: "Retry Global Shortcut", action: #selector(retryHotkey), keyEquivalent: "r")

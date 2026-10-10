@@ -11,6 +11,7 @@ final class AppModel: ObservableObject {
         case inserting
         case success
         case originalInserted
+        case canceled
         case error(String)
 
         var title: String {
@@ -22,6 +23,7 @@ final class AppModel: ObservableObject {
             case .inserting: return "Inserting…"
             case .success: return "Inserted"
             case .originalInserted: return "Original text inserted"
+            case .canceled: return "Canceled"
             case .error(let message): return message
             }
         }
@@ -35,6 +37,7 @@ final class AppModel: ObservableObject {
             case .inserting: return "text.cursor"
             case .success: return "checkmark.circle.fill"
             case .originalInserted: return "info.circle.fill"
+            case .canceled: return "xmark.circle"
             case .error: return "exclamationmark.triangle.fill"
             }
         }
@@ -42,9 +45,33 @@ final class AppModel: ObservableObject {
         var showsOverlay: Bool { self != .idle }
     }
 
+    /// What the overlay shows after a hands-free recording is discarded.
+    struct CancellationSummary: Equatable {
+        /// How long the microphone was live, or nil when cancelled before listening began.
+        let elapsed: TimeInterval?
+        /// The key the user pressed to cancel, shown as a keycap.
+        let keyLabel: String
+        /// Identifies this cancellation and anchors its countdown.
+        var canceledAt = Date()
+
+        static func keyLabel(for reason: UsageCancellationReason, handsFreeShortcut: HotkeyShortcut) -> String {
+            switch reason {
+            case .enterDuringStartup: return "⏎"
+            case .shortcutToggle: return handsFreeShortcut.compactDisplayString
+            case .escape, .startupCancelled, .applicationTerminated: return "esc"
+            }
+        }
+    }
+
+    nonisolated static let canceledDisplayDuration: TimeInterval = 1.8
+
     @Published var phase: Phase = .idle
     @Published var sessionInputMode: InputMode = .dictation
     @Published var hotkeyAvailable = false
     @Published var audioLevel: Double = 0
     @Published var isHandsFreeRecording = false
+    @Published var listeningStartedAt: Date?
+    @Published var lastCancellation: CancellationSummary?
+    /// Counts Control-tap mode switches so only a switch (not a new session) animates the overlay.
+    @Published var modeSwitchCount = 0
 }

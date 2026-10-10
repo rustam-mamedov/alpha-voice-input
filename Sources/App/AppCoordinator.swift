@@ -118,7 +118,12 @@ final class AppCoordinator {
     }
 
     private func startRecording(mode: RecordingMode) {
-        guard model.phase == .idle, recordingMode == nil else { return }
+        // A cancellation confirmation is informational; it must not block an immediate retry.
+        guard model.phase == .idle || model.phase == .canceled, recordingMode == nil else { return }
+        if model.phase == .canceled {
+            resetTask?.cancel()
+            model.phase = .idle
+        }
         recordingMode = mode
         let configuration = DictationConfiguration(settings: settings)
         inputConfiguration = configuration
@@ -171,6 +176,7 @@ final class AppCoordinator {
             try await recorder.start()
             try Task.checkCancellation()
             guard recordingMode != nil else { throw CancellationError() }
+            model.listeningStartedAt = Date()
             model.phase = .listening
             hotkey.controlTapSwitchesInputMode = recordingMode == .handsFree
             sounds.playStart(enabled: settings.soundsEnabled)
@@ -180,7 +186,8 @@ final class AppCoordinator {
             recorder.cancel()
             await mediaPlayback.resumeIfNeeded()
             clearRecordingMode()
-            model.phase = .idle
+            // An explicit hands-free cancel already shows its own confirmation.
+            if model.phase != .canceled { model.phase = .idle }
         } catch {
             completeUsage(outcome: .recordingFailed)
             await mediaPlayback.resumeIfNeeded()
@@ -201,6 +208,7 @@ final class AppCoordinator {
         configuration.toggleInputMode()
         inputConfiguration = configuration
         model.sessionInputMode = configuration.inputMode
+        model.modeSwitchCount += 1
         if var session = activeUsageSession {
             session.smartCleanupEnabled = configuration.smartCleanup
             activeUsageSession = session
@@ -221,14 +229,23 @@ final class AppCoordinator {
 
     private func cancelHandsFreeRecording(reason: UsageCancellationReason = .escape) {
         guard recordingMode == .handsFree else { return }
+        let elapsed = model.phase == .listening
+            ? model.listeningStartedAt.map { Date().timeIntervalSince($0) }
+            : nil
         completeUsage(outcome: .cancelled, cancellationReason: reason)
         beginTask?.cancel()
         recorder.cancel()
         Task { await mediaPlayback.resumeIfNeeded() }
         targetApplication = nil
         clearRecordingMode()
-        model.phase = .idle
-        Log.audio.info("Hands-free recording cancelled with Escape")
+        model.lastCancellation = AppModel.CancellationSummary(
+            elapsed: elapsed,
+            keyLabel: AppModel.CancellationSummary.keyLabel(
+                for: reason, handsFreeShortcut: settings.handsFreeShortcut
+            )
+        )
+        showTemporary(.canceled, seconds: AppModel.canceledDisplayDuration)
+        Log.audio.info("Hands-free recording cancelled (\(reason.rawValue, privacy: .public))")
     }
 
     private func finishHandsFreeFromKeyboard() {
@@ -256,7 +273,7 @@ final class AppCoordinator {
         guard result.isMeaningful else {
             completeUsage(outcome: .noSpeech, recordingDuration: result.duration)
             try? FileManager.default.removeItem(at: result.url)
-            showTemporary(.error("No speech detected — cancelled"), seconds: 1.5)
+            showTemporary(.error("No speech detected — canceled"), seconds: 1.5)
             return
         }
 
@@ -428,6 +445,7 @@ final class AppCoordinator {
         hotkey.controlTapSwitchesInputMode = false
         pushToTalkIsHeld = false
         model.isHandsFreeRecording = false
+        model.listeningStartedAt = nil
     }
 
     private func showTemporary(_ phase: AppModel.Phase, seconds: TimeInterval) {

@@ -38,8 +38,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.OpenAIVoiceInput
         PRODUCT_NAME: Alpha Voice Input
         PRODUCT_MODULE_NAME: OpenAIVoiceInput
-        MARKETING_VERSION: 1.3.0
-        CURRENT_PROJECT_VERSION: 5
+        MARKETING_VERSION: 1.4.0
+        CURRENT_PROJECT_VERSION: 6
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   OpenAIVoiceInputTests:
     type: bundle.unit-test

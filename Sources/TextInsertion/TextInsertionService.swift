@@ -41,12 +41,14 @@ private struct ClipboardSnapshot {
 @MainActor
 final class TextInsertionService {
     func insert(_ text: String, into target: NSRunningApplication) async throws {
+        try Task.checkCancellation()
         guard AXIsProcessTrusted() else { throw TextInsertionError.accessibilityDenied }
         guard !target.isTerminated else { throw TextInsertionError.targetUnavailable }
 
         let bundleIdentifier = target.bundleIdentifier ?? "unknown"
         Log.insertion.info("Preparing insertion into \(bundleIdentifier, privacy: .public), pid=\(target.processIdentifier, privacy: .public)")
-        await activateAndWait(for: target)
+        try await activateAndWait(for: target)
+        try Task.checkCancellation()
 
         if !Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier),
            insertUsingAccessibility(text) {
@@ -110,7 +112,8 @@ final class TextInsertionService {
         }
     }
 
-    private func activateAndWait(for target: NSRunningApplication) async {
+    private func activateAndWait(for target: NSRunningApplication) async throws {
+        try Task.checkCancellation()
         let applicationElement = AXUIElementCreateApplication(target.processIdentifier)
         _ = AXUIElementSetAttributeValue(
             applicationElement,
@@ -122,10 +125,10 @@ final class TextInsertionService {
         for _ in 0..<20 {
             let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if target.isActive || frontmostPID == target.processIdentifier {
-                try? await Task.sleep(for: .milliseconds(80))
+                try await Task.sleep(for: .milliseconds(80))
                 return
             }
-            try? await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(50))
         }
         Log.insertion.warning("Target application did not report active before insertion; using direct PID event routing")
     }
@@ -157,31 +160,43 @@ final class TextInsertionService {
         _ text: String,
         target: NSRunningApplication
     ) async throws {
-        let pasteboard = NSPasteboard.general
+        try await Self.withPreservedClipboard(text, pasteboard: .general) {
+            guard let source = CGEventSource(stateID: .combinedSessionState),
+                  let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),
+                  let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) else {
+                throw TextInsertionError.pasteFailed
+            }
+            keyDown.flags = .maskCommand
+            keyUp.flags = .maskCommand
+            if Self.requiresDirectPIDPaste(bundleIdentifier: target.bundleIdentifier) {
+                keyDown.postToPid(target.processIdentifier)
+                keyUp.postToPid(target.processIdentifier)
+            } else {
+                keyDown.post(tap: .cghidEventTap)
+                keyUp.post(tap: .cghidEventTap)
+            }
+
+            let restoreDelay = Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier) ? 700 : 350
+            try await Task.sleep(for: .milliseconds(restoreDelay))
+        }
+    }
+
+    static func withPreservedClipboard(
+        _ text: String,
+        pasteboard: NSPasteboard,
+        performPaste: () async throws -> Void
+    ) async throws {
+        try Task.checkCancellation()
         let snapshot = ClipboardSnapshot(pasteboard: pasteboard)
         pasteboard.clearContents()
-        guard pasteboard.setString(text, forType: .string) else { throw TextInsertionError.pasteFailed }
-        let ownedChangeCount = pasteboard.changeCount
-
-        guard let source = CGEventSource(stateID: .combinedSessionState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) else {
+        var ownedChangeCount = pasteboard.changeCount
+        defer {
+            // Never overwrite a clipboard change made by the user.
             if pasteboard.changeCount == ownedChangeCount { snapshot.restore(to: pasteboard) }
-            throw TextInsertionError.pasteFailed
         }
-        keyDown.flags = .maskCommand
-        keyUp.flags = .maskCommand
-        if Self.requiresDirectPIDPaste(bundleIdentifier: target.bundleIdentifier) {
-            keyDown.postToPid(target.processIdentifier)
-            keyUp.postToPid(target.processIdentifier)
-        } else {
-            keyDown.post(tap: .cghidEventTap)
-            keyUp.post(tap: .cghidEventTap)
-        }
-
-        let restoreDelay = Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier) ? 700 : 350
-        try await Task.sleep(for: .milliseconds(restoreDelay))
-        // Do not overwrite clipboard content the user changed during the short paste window.
-        if pasteboard.changeCount == ownedChangeCount { snapshot.restore(to: pasteboard) }
+        guard pasteboard.setString(text, forType: .string) else { throw TextInsertionError.pasteFailed }
+        ownedChangeCount = pasteboard.changeCount
+        try Task.checkCancellation()
+        try await performPaste()
     }
 }

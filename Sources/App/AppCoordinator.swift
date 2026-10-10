@@ -38,12 +38,15 @@ final class AppCoordinator {
     private let recorder = AudioRecorder()
     private let mediaPlayback = MediaPlaybackController()
     private let transcriber = TranscriptionService()
+    private let promptProcessor = PromptInputProcessor(polisher: PromptPolishingService())
     private let inserter = TextInsertionService()
     private let sounds = SoundFeedback()
 
     private var recordingMode: RecordingMode?
     private var pushToTalkIsHeld = false
     private var beginTask: Task<Void, Never>?
+    private var processTask: Task<Void, Never>?
+    private var inputConfiguration: DictationConfiguration?
     private var targetApplication: NSRunningApplication?
     private var resetTask: Task<Void, Never>?
     private var activeUsageSession: ActiveUsageSession?
@@ -102,6 +105,7 @@ final class AppCoordinator {
     func shutdown() {
         completeUsage(outcome: .cancelled, cancellationReason: .applicationTerminated)
         beginTask?.cancel()
+        processTask?.cancel()
         hotkey.stop()
         recorder.cancel()
         Task { await mediaPlayback.resumeIfNeeded() }
@@ -115,6 +119,9 @@ final class AppCoordinator {
     private func startRecording(mode: RecordingMode) {
         guard model.phase == .idle, recordingMode == nil else { return }
         recordingMode = mode
+        let configuration = DictationConfiguration(settings: settings)
+        inputConfiguration = configuration
+        model.sessionInputMode = configuration.inputMode
         hotkey.escapeCancelsHandsFree = mode == .handsFree
         hotkey.enterFinishesHandsFree = mode == .handsFree
         pushToTalkIsHeld = mode == .pushToTalk
@@ -128,7 +135,7 @@ final class AppCoordinator {
                 targetApplication: targetApplication?.localizedName,
                 targetBundleIdentifier: targetApplication?.bundleIdentifier,
                 languageMode: settings.languageMode.rawValue,
-                smartCleanupEnabled: settings.smartCleanup,
+                smartCleanupEnabled: configuration.smartCleanup,
                 mediaPauseEnabled: settings.pauseMediaDuringRecording,
                 mediaWasPaused: false
             )
@@ -221,6 +228,8 @@ final class AppCoordinator {
     }
 
     private func finishRecording() {
+        guard let configuration = inputConfiguration else { return }
+        let destination = targetApplication
         clearRecordingMode()
         let result = recorder.stop()
         Task { await mediaPlayback.resumeIfNeeded() }
@@ -238,14 +247,21 @@ final class AppCoordinator {
         }
 
         model.phase = .transcribing
-        Task { [weak self] in
+        processTask = Task { [weak self] in
             guard let self else { return }
-            await self.process(result)
+            await self.process(result, configuration: configuration, destination: destination)
         }
     }
 
-    private func process(_ recording: RecordingResult) async {
-        defer { try? FileManager.default.removeItem(at: recording.url) }
+    private func process(
+        _ recording: RecordingResult,
+        configuration: DictationConfiguration,
+        destination: NSRunningApplication?
+    ) async {
+        defer {
+            try? FileManager.default.removeItem(at: recording.url)
+            processTask = nil
+        }
 
         guard let apiKey = try? keychain.loadAPIKey(), !apiKey.isEmpty else {
             completeUsage(outcome: .setupRequired, recordingDuration: recording.duration)
@@ -260,16 +276,18 @@ final class AppCoordinator {
             result = try await transcriber.transcribe(
                 audioURL: recording.url,
                 apiKey: apiKey,
-                languageMode: settings.languageMode,
-                smartCleanup: settings.smartCleanup
+                languageMode: configuration.languageMode,
+                smartCleanup: configuration.smartCleanup
             )
+            try Task.checkCancellation()
         } catch {
+            guard !Task.isCancelled else { return }
             completeUsage(
                 outcome: .transcriptionFailed,
                 recordingDuration: recording.duration,
                 transcriptionDuration: Date().timeIntervalSince(transcriptionStartedAt)
             )
-            Log.app.error("Dictation pipeline failed: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("Dictation transcription failed")
             showTemporary(.error(error.localizedDescription), seconds: 4)
             targetApplication = nil
             return
@@ -280,17 +298,36 @@ final class AppCoordinator {
         let historyEntry = history.add(
             text: result.text,
             languages: languages,
-            sourceApplication: targetApplication?.localizedName,
-            sourceBundleIdentifier: targetApplication?.bundleIdentifier,
-            recordingDuration: recording.duration
+            sourceApplication: destination?.localizedName,
+            sourceBundleIdentifier: destination?.bundleIdentifier,
+            recordingDuration: recording.duration,
+            inputMode: configuration.inputMode,
+            originalTranscription: configuration.inputMode == .promptInput ? result.text : nil
         )
 
-        guard let destinationApplication = targetApplication else {
+        let processed: PromptInputResult
+        do {
+            if configuration.inputMode == .promptInput { model.phase = .polishing }
+            processed = try await promptProcessor.process(
+                result.text, mode: configuration.inputMode, apiKey: apiKey
+            )
+            try Task.checkCancellation()
+        } catch {
+            // Cancellation is never a request to insert the unpolished text.
+            return
+        }
+        if configuration.inputMode == .promptInput, let historyEntry {
+            history.completePromptProcessing(
+                id: historyEntry.id, text: processed.text, polishingFailed: processed.polishingFailed
+            )
+        }
+
+        guard let destinationApplication = destination else {
             completeUsage(
                 outcome: .insertionFailed,
                 recordingDuration: recording.duration,
                 transcriptionDuration: transcriptionDuration,
-                text: result.text,
+                text: processed.text,
                 languages: languages,
                 transcriptionID: historyEntry?.id
             )
@@ -301,24 +338,28 @@ final class AppCoordinator {
         model.phase = .inserting
         let insertionStartedAt = Date()
         do {
-            try await inserter.insert(result.text, into: destinationApplication)
+            try Task.checkCancellation()
+            try await inserter.insert(processed.text, into: destinationApplication)
+            try Task.checkCancellation()
             completeUsage(
                 outcome: .success,
                 recordingDuration: recording.duration,
                 transcriptionDuration: transcriptionDuration,
                 insertionDuration: Date().timeIntervalSince(insertionStartedAt),
-                text: result.text,
+                text: processed.text,
                 languages: languages,
                 transcriptionID: historyEntry?.id
             )
-            showTemporary(.success, seconds: 0.8)
+            showTemporary(processed.polishingFailed ? .originalInserted : .success,
+                          seconds: processed.polishingFailed ? 3 : 0.8)
         } catch {
+            guard !Task.isCancelled else { return }
             completeUsage(
                 outcome: .insertionFailed,
                 recordingDuration: recording.duration,
                 transcriptionDuration: transcriptionDuration,
                 insertionDuration: Date().timeIntervalSince(insertionStartedAt),
-                text: result.text,
+                text: processed.text,
                 languages: languages,
                 transcriptionID: historyEntry?.id
             )
@@ -367,6 +408,7 @@ final class AppCoordinator {
 
     private func clearRecordingMode() {
         recordingMode = nil
+        inputConfiguration = nil
         hotkey.escapeCancelsHandsFree = false
         hotkey.enterFinishesHandsFree = false
         pushToTalkIsHeld = false

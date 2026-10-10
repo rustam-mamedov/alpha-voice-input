@@ -58,6 +58,7 @@ struct SettingsView: View {
                     hero.id("settings-top")
 
                     shortcutCard
+                    inputModeCard
 
                     HStack(alignment: .top, spacing: 14) {
                         behaviorCard
@@ -280,10 +281,13 @@ struct SettingsView: View {
 
     private var behaviorCard: some View {
         SettingsCard(title: "FEEL", systemImage: "wand.and.stars") {
-            Toggle("Smart cleanup", isOn: $settings.smartCleanup)
+            Toggle("Dictation cleanup", isOn: $settings.smartCleanup)
+                .disabled(settings.inputMode == .promptInput)
             Toggle("Start & stop sounds", isOn: $settings.soundsEnabled)
             Toggle("Pause background media while listening", isOn: $settings.pauseMediaDuringRecording)
-            Text("Cleanup only adjusts punctuation and spacing. It never translates or paraphrases.")
+            Text(settings.inputMode == .promptInput
+                 ? "Prompt input uses its own rewriting step. Dictation cleanup is saved for Dictation mode."
+                 : "Cleanup only adjusts punctuation and spacing. It never translates or paraphrases.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
             Text("Now Playing resumes only when this app paused it.")
@@ -291,6 +295,28 @@ struct SettingsView: View {
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var inputModeCard: some View {
+        SettingsCard(title: "INPUT MODE", systemImage: "text.bubble") {
+            Picker("Input mode", selection: $settings.inputMode) {
+                ForEach(InputMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(settings.inputMode.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Applies to your next recording, with either shortcut. You can also switch from the menu bar.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            if settings.inputMode == .promptInput {
+                Text("Uses an additional OpenAI request with your API key, which adds processing time and API usage. Only this transcription is sent; screen content and history are not included. If polishing fails, the original text is inserted.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var openAICard: some View {

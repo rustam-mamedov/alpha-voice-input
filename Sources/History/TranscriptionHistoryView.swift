@@ -9,6 +9,8 @@ struct TranscriptionHistoryView: View {
     @State private var selection: UUID?
     @State private var searchText = ""
     @State private var draft = ""
+    @State private var loadedText = ""
+    @State private var showingOriginal = false
     @State private var copied = false
     @State private var confirmDelete = false
     @State private var confirmDeleteAll = false
@@ -18,6 +20,7 @@ struct TranscriptionHistoryView: View {
         guard !query.isEmpty else { return store.entries }
         return store.entries.filter {
             $0.text.localizedCaseInsensitiveContains(query)
+                || ($0.originalTranscription?.localizedCaseInsensitiveContains(query) ?? false)
                 || ($0.sourceApplication?.localizedCaseInsensitiveContains(query) ?? false)
         }
     }
@@ -201,11 +204,24 @@ struct TranscriptionHistoryView: View {
                             if entry.updatedAt != nil {
                                 Label("Edited", systemImage: "pencil")
                             }
+                            if entry.inputMode == .promptInput {
+                                Label("Prompt input", systemImage: "sparkles")
+                            }
                         }
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     }
                     Spacer()
+                }
+
+                if entry.inputMode == .promptInput {
+                    Text(entry.polishingFailed == true
+                         ? "Prompt polishing unavailable — original transcription used."
+                         : entry.polishingFailed == nil
+                            ? "Original saved; polishing has not completed."
+                            : "Prompt polished, preserving your intent.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 TextEditor(text: $draft)
@@ -218,6 +234,24 @@ struct TranscriptionHistoryView: View {
                         RoundedRectangle(cornerRadius: 13)
                             .strokeBorder(.primary.opacity(0.08))
                     }
+
+                if let original = entry.originalTranscription {
+                    DisclosureGroup("Original transcription", isExpanded: $showingOriginal) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ScrollView {
+                                Text(original)
+                                    .font(.system(size: 13))
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxHeight: 120)
+                            Button("Copy original") { copy(original) }
+                                .controlSize(.small)
+                        }
+                        .padding(.top, 8)
+                    }
+                    .font(.caption)
+                }
 
                 HStack(spacing: 9) {
                     Button {
@@ -273,7 +307,9 @@ struct TranscriptionHistoryView: View {
 
     private func repairSelection() {
         if let selection, store.entries.contains(where: { $0.id == selection }) {
-            loadDraft()
+            let updatedText = selectedEntry?.text ?? ""
+            draft = Self.refreshedDraft(draft, previouslyLoaded: loadedText, updatedText: updatedText)
+            loadedText = updatedText
         } else {
             selection = filteredEntries.first?.id
             loadDraft()
@@ -282,7 +318,13 @@ struct TranscriptionHistoryView: View {
 
     private func loadDraft() {
         draft = selectedEntry?.text ?? ""
+        loadedText = draft
+        showingOriginal = false
         copied = false
+    }
+
+    nonisolated static func refreshedDraft(_ draft: String, previouslyLoaded: String, updatedText: String) -> String {
+        draft == previouslyLoaded ? updatedText : draft
     }
 
     private func saveDraft() {
@@ -333,6 +375,9 @@ private struct TranscriptionHistoryRow: View {
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 5) {
+                if entry.inputMode == .promptInput {
+                    Label("Prompt input", systemImage: "sparkles")
+                }
                 Text(entry.createdAt.formatted(.relative(presentation: .named)))
                 if let app = entry.sourceApplication {
                     Text("·")

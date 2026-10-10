@@ -15,6 +15,7 @@
 		373BCF3E1E99E0829F638B03 /* AppWindowPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B128DAD02D01A035A59D496 /* AppWindowPresenter.swift */; };
 		4D19988E69144EB07B2F2496 /* TranscriptionHistoryWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65EF1CAD64E2C432EAA73445 /* TranscriptionHistoryWindowController.swift */; };
 		586857AFB271EB903A2380FC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE428CC64318FDD7B911DFB /* AppDelegate.swift */; };
+		59611D6F76F608B0CC423608 /* PromptInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C801ADACB1859ABE110652 /* PromptInputTests.swift */; };
 		5AC68CC500941FFE3031BDBC /* UsageInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A04240F92B72E05C93D8D08 /* UsageInsightsView.swift */; };
 		5DC90468ADFB85E810E1F4DA /* UsageAnalyticsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F782F571CADB97FA2859835 /* UsageAnalyticsStore.swift */; };
 		6F4BC15ED3A197378A131E4E /* OpenAIVoiceInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DB7D4E0FB210E9853D7395 /* OpenAIVoiceInputTests.swift */; };
@@ -35,6 +36,7 @@
 		D7424C0F1334D2B7D4A4CAEB /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3DA02A1F777504D31B8B495 /* OnboardingWindowController.swift */; };
 		DA4E2D62AD2878E1503F5DA4 /* TranscriptionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67959D6DB9F0E9044B5E03B3 /* TranscriptionService.swift */; };
 		DAB1408DF614CFD80F4A93EA /* SoundFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4D76DF0F1D43D1DC7BDE83 /* SoundFeedback.swift */; };
+		E813B1FE08A6DED144372B7A /* PromptPolishingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C4CB3E813AD32AF499A2F74 /* PromptPolishingService.swift */; };
 		F54C859AADB9B835FBD6A8B1 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF24C7106627CC2C6B17656 /* AppCoordinator.swift */; };
 		FFD97FF1523C46F725D6BFFD /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715E34F5A805770DE491829F /* KeychainService.swift */; };
 /* End PBXBuildFile section */
@@ -65,6 +67,7 @@
 		715E34F5A805770DE491829F /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		78DB7D4E0FB210E9853D7395 /* OpenAIVoiceInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIVoiceInputTests.swift; sourceTree = "<group>"; };
 		7A04240F92B72E05C93D8D08 /* UsageInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageInsightsView.swift; sourceTree = "<group>"; };
+		7C4CB3E813AD32AF499A2F74 /* PromptPolishingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptPolishingService.swift; sourceTree = "<group>"; };
 		7D4D69D7D267150FD95084B6 /* AudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorder.swift; sourceTree = "<group>"; };
 		80322765151C36F810E614FB /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		8254857C3762DE213A725BBB /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
@@ -79,6 +82,7 @@
 		9EAB1DE65505262F89763D46 /* ApplicationMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationMenu.swift; sourceTree = "<group>"; };
 		D24B1942CC3440DC6FA8534E /* OpenAIVoiceInputTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenAIVoiceInputTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D3817D1DC3E878F881DFB50E /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		E1C801ADACB1859ABE110652 /* PromptInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptInputTests.swift; sourceTree = "<group>"; };
 		E21825F9A2EDB4D9E9968C54 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		F3DA02A1F777504D31B8B495 /* OnboardingWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingWindowController.swift; sourceTree = "<group>"; };
 		FB19A010583D2A486D21AA08 /* TranscriptionHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionHistoryView.swift; sourceTree = "<group>"; };
@@ -107,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				78DB7D4E0FB210E9853D7395 /* OpenAIVoiceInputTests.swift */,
+				E1C801ADACB1859ABE110652 /* PromptInputTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -236,6 +241,7 @@
 		EA2812F15628EC43CCEB6DF7 /* OpenAI */ = {
 			isa = PBXGroup;
 			children = (
+				7C4CB3E813AD32AF499A2F74 /* PromptPolishingService.swift */,
 				67959D6DB9F0E9044B5E03B3 /* TranscriptionService.swift */,
 			);
 			path = OpenAI;
@@ -354,6 +360,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6F4BC15ED3A197378A131E4E /* OpenAIVoiceInputTests.swift in Sources */,
+				59611D6F76F608B0CC423608 /* PromptInputTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -376,6 +383,7 @@
 				D7424C0F1334D2B7D4A4CAEB /* OnboardingWindowController.swift in Sources */,
 				2FCDA59CB0F257111D00C2A2 /* OpenAIVoiceInputApp.swift in Sources */,
 				BBC48C2F447174EE2B03A239 /* PermissionManager.swift in Sources */,
+				E813B1FE08A6DED144372B7A /* PromptPolishingService.swift in Sources */,
 				B4163F630E046BA2112B6BF6 /* RecordingIndicator.swift in Sources */,
 				B6B771C511A767BC574BE580 /* SettingsView.swift in Sources */,
 				9CABC11B364641B7F3DC13C6 /* SettingsWindowController.swift in Sources */,
@@ -494,13 +502,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/OpenAIVoiceInput.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput;
 				PRODUCT_MODULE_NAME = OpenAIVoiceInput;
 				PRODUCT_NAME = "Alpha Voice Input";
@@ -514,13 +522,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Resources/OpenAIVoiceInput.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput;
 				PRODUCT_MODULE_NAME = OpenAIVoiceInput;
 				PRODUCT_NAME = "Alpha Voice Input";

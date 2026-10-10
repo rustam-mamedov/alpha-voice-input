@@ -28,6 +28,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             .combineLatest(settings.$handsFreeShortcut)
             .sink { [weak self] _, _ in self?.rebuildMenu() }
             .store(in: &cancellables)
+        settings.$inputMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateIcon(for: self.model.phase)
+                self.rebuildMenu()
+            }
+            .store(in: &cancellables)
         rebuildMenu()
     }
 
@@ -42,14 +50,36 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             image?.isTemplate = true
         }
         item.button?.image = image
-        item.button?.toolTip = "Alpha Voice Input — \(phase.title)"
+        let mode = phase == .idle ? settings.inputMode : model.sessionInputMode
+        item.button?.toolTip = "Alpha Voice Input — \(mode.title) · \(phase.title)"
     }
 
     private func rebuildMenu() {
         menu.removeAllItems()
-        let status = NSMenuItem(title: model.phase.title, action: nil, keyEquivalent: "")
+        let mode = model.phase == .idle ? settings.inputMode : model.sessionInputMode
+        let title = model.phase == .idle ? "Ready" : model.phase.title
+        let status = NSMenuItem(title: "\(title) · \(mode.title)", action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
+        menu.addItem(.separator())
+
+        let modeItem = NSMenuItem(title: "Input mode: \(settings.inputMode.title)", action: nil, keyEquivalent: "")
+        let modeMenu = NSMenu()
+        for (index, mode) in InputMode.allCases.enumerated() {
+            let option = NSMenuItem(title: mode.title, action: #selector(selectInputMode(_:)), keyEquivalent: "")
+            option.target = self
+            option.tag = index
+            option.state = settings.inputMode == mode ? .on : .off
+            modeMenu.addItem(option)
+        }
+        if model.phase != .idle {
+            let hint = NSMenuItem(title: "Applies to your next recording", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            modeMenu.addItem(.separator())
+            modeMenu.addItem(hint)
+        }
+        modeItem.submenu = modeMenu
+        menu.addItem(modeItem)
         menu.addItem(.separator())
 
         let instruction = NSMenuItem(
@@ -114,6 +144,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSettings() { onOpenSettings?() }
+    @objc private func selectInputMode(_ sender: NSMenuItem) {
+        guard InputMode.allCases.indices.contains(sender.tag) else { return }
+        settings.inputMode = InputMode.allCases[sender.tag]
+    }
     @objc private func openHistory() { onOpenHistory?() }
     @objc private func openUsageInsights() { onOpenUsageInsights?() }
     @objc private func openOnboarding() { onOpenOnboarding?() }

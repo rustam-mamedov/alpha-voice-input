@@ -201,7 +201,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             onboardingTitle(
                 "Connect your OpenAI key",
-                "Your key pays only for your own transcription usage. Alpha stores it securely in macOS Keychain and never puts it in history or logs.",
+                "Your key pays for your transcription and optional prompt polishing. Alpha stores it securely in macOS Keychain and never puts it in history or logs.",
                 "key.fill",
                 .indigo
             )
@@ -346,6 +346,13 @@ struct OnboardingView: View {
             .foregroundStyle(.secondary)
             .padding(14)
             .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 5) {
+                Label("Dictation or Prompt input", systemImage: "text.bubble")
+                    .font(.caption.weight(.semibold))
+                Text("Choose Input mode from the menu bar or Settings. Dictation preserves your wording; Prompt input adds an OpenAI request to polish spoken instructions into a clear prompt. Both use the same shortcuts.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
         }
         .padding(30)

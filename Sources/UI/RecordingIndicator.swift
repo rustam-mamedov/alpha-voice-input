@@ -38,7 +38,9 @@ struct RecordingIndicatorView: View {
             statusVisual.frame(width: 48, height: 48)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(model.phase.title)
+                Text(model.phase == .listening
+                     ? "Listening · \(model.sessionInputMode.title)"
+                     : model.phase.title)
                     .font(.system(size: 14.5, weight: .semibold, design: .rounded))
                 Text(subtitle)
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -87,7 +89,7 @@ struct RecordingIndicatorView: View {
             switch model.phase {
             case .listening:
                 LiveWaveform(level: model.audioLevel)
-            case .transcribing, .inserting:
+            case .transcribing, .polishing, .inserting:
                 ProgressView().controlSize(.small).tint(accent)
             default:
                 Image(systemName: model.phase.symbolName)
@@ -102,9 +104,11 @@ struct RecordingIndicatorView: View {
         switch model.phase {
         case .listening: return .cyan
         case .transcribing: return .indigo
+        case .polishing: return .indigo
         case .inserting: return .blue
         case .error: return .orange
         case .success: return .green
+        case .originalInserted: return .orange
         case .idle: return .secondary
         }
     }
@@ -116,8 +120,10 @@ struct RecordingIndicatorView: View {
                 ? "Enter to finish · Esc to cancel"
                 : "Release the shortcut when you’re done"
         case .transcribing: return "Preserving every spoken language"
+        case .polishing: return "Improving clarity, preserving your intent"
         case .inserting: return "Returning to your text field"
         case .success: return "Ready for the next thought"
+        case .originalInserted: return "Prompt polishing unavailable · original used"
         case .error: return "Open the menu for Settings"
         case .idle:
             return "Hold \(settings.pushToTalkShortcut.compactDisplayString) or tap \(settings.handsFreeShortcut.compactDisplayString)"

@@ -10,6 +10,11 @@ struct TranscriptionEntry: Codable, Identifiable, Equatable {
     let sourceApplication: String?
     let sourceBundleIdentifier: String?
     let recordingDuration: TimeInterval?
+    private let recordedInputMode: InputMode?
+    let originalTranscription: String?
+    var polishingFailed: Bool?
+
+    var inputMode: InputMode { recordedInputMode ?? .dictation }
 
     init(
         id: UUID = UUID(),
@@ -19,7 +24,10 @@ struct TranscriptionEntry: Codable, Identifiable, Equatable {
         languages: [String] = [],
         sourceApplication: String? = nil,
         sourceBundleIdentifier: String? = nil,
-        recordingDuration: TimeInterval? = nil
+        recordingDuration: TimeInterval? = nil,
+        inputMode: InputMode = .dictation,
+        originalTranscription: String? = nil,
+        polishingFailed: Bool? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -29,6 +37,9 @@ struct TranscriptionEntry: Codable, Identifiable, Equatable {
         self.sourceApplication = sourceApplication
         self.sourceBundleIdentifier = sourceBundleIdentifier
         self.recordingDuration = recordingDuration
+        self.recordedInputMode = inputMode
+        self.originalTranscription = originalTranscription
+        self.polishingFailed = polishingFailed
     }
 }
 
@@ -52,7 +63,9 @@ final class TranscriptionHistoryStore: ObservableObject {
         languages: [String] = [],
         sourceApplication: String? = nil,
         sourceBundleIdentifier: String? = nil,
-        recordingDuration: TimeInterval? = nil
+        recordingDuration: TimeInterval? = nil,
+        inputMode: InputMode = .dictation,
+        originalTranscription: String? = nil
     ) -> TranscriptionEntry? {
         let cleanText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanText.isEmpty else { return nil }
@@ -61,11 +74,24 @@ final class TranscriptionHistoryStore: ObservableObject {
             languages: Array(Set(languages)).sorted(),
             sourceApplication: sourceApplication,
             sourceBundleIdentifier: sourceBundleIdentifier,
-            recordingDuration: recordingDuration
+            recordingDuration: recordingDuration,
+            inputMode: inputMode,
+            originalTranscription: originalTranscription
         )
         entries.insert(entry, at: 0)
         persist()
         return entry
+    }
+
+    func completePromptProcessing(id: UUID, text: String, polishingFailed: Bool) {
+        guard let index = entries.firstIndex(where: { $0.id == id }),
+              entries[index].inputMode == .promptInput else { return }
+        // Keep any edit saved while the network request was running.
+        if entries[index].updatedAt == nil {
+            entries[index].text = text
+        }
+        entries[index].polishingFailed = polishingFailed
+        persist()
     }
 
     func update(id: UUID, text: String) {

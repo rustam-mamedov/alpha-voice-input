@@ -1,6 +1,32 @@
 import Combine
 import Foundation
 
+enum InputMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case dictation
+    case promptInput
+
+    var id: String { rawValue }
+    var title: String { self == .dictation ? "Dictation" : "Prompt input" }
+    var explanation: String {
+        self == .dictation
+            ? "Transcribe your speech into text, preserving your wording."
+            : "Turn spoken instructions into a clear prompt, preserving your intent and languages."
+    }
+}
+
+struct DictationConfiguration: Equatable {
+    let inputMode: InputMode
+    let languageMode: LanguageMode
+    let smartCleanup: Bool
+
+    @MainActor
+    init(settings: AppSettings) {
+        inputMode = settings.inputMode
+        languageMode = settings.languageMode
+        smartCleanup = inputMode == .dictation && settings.smartCleanup
+    }
+}
+
 enum LanguageMode: String, CaseIterable, Identifiable {
     case auto
     case russian
@@ -28,6 +54,7 @@ enum LanguageMode: String, CaseIterable, Identifiable {
 @MainActor
 final class AppSettings: ObservableObject {
     private enum Key {
+        static let inputMode = "inputMode"
         static let languageMode = "languageMode"
         static let smartCleanup = "smartCleanup"
         static let soundsEnabled = "soundsEnabled"
@@ -40,6 +67,10 @@ final class AppSettings: ObservableObject {
     }
 
     private let defaults: UserDefaults
+
+    @Published var inputMode: InputMode {
+        didSet { defaults.set(inputMode.rawValue, forKey: Key.inputMode) }
+    }
 
     @Published var languageMode: LanguageMode {
         didSet { defaults.set(languageMode.rawValue, forKey: Key.languageMode) }
@@ -81,6 +112,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        inputMode = InputMode(rawValue: defaults.string(forKey: Key.inputMode) ?? "") ?? .dictation
         languageMode = LanguageMode(rawValue: defaults.string(forKey: Key.languageMode) ?? "") ?? .auto
         smartCleanup = defaults.object(forKey: Key.smartCleanup) as? Bool ?? false
         soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true

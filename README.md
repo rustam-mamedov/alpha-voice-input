@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rustam-mamedov/alpha-voice-input/actions/workflows/ci.yml/badge.svg)](https://github.com/rustam-mamedov/alpha-voice-input/actions/workflows/ci.yml)
 
-Нативная menu bar утилита с двумя режимами: по умолчанию удерживайте **Fn + Shift** для push-to-talk либо нажмите **Fn + Control** один раз для hands-free записи и ещё раз для завершения. Оба глобальных сочетания можно поменять в Settings. Говорите по-русски, по-английски или смешанно — транскрипция вставится в исходное текстовое поле.
+Нативная menu bar утилита с двумя способами записи: по умолчанию удерживайте **Fn + Shift** для push-to-talk либо нажмите **Fn + Control** один раз для hands-free записи и ещё раз для завершения. Оба глобальных сочетания можно поменять в Settings. Говорите по-русски, по-английски или смешанно — транскрипция вставится в исходное текстовое поле.
 
 ## Готовое приложение
 
@@ -66,9 +66,17 @@ Forced Russian и Forced English доступны только как необя
 
 Официальная документация: [File transcription](https://developers.openai.com/api/docs/guides/speech-to-text), [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe).
 
-## Smart cleanup
+## Prompt input
 
-По умолчанию выключен. При включении prompt разрешает только осторожную пунктуацию, пробелы и регистр, продолжая запрещать перевод, перефразирование и удаление технических терминов.
+В menu bar → **Input mode → Prompt input** включается режим ввода промптов. Тот же переключатель есть в Settings под Voice Shortcuts. Выбор сохраняется после перезапуска и применяется со следующей записи для обоих сочетаний.
+
+После транскрипции Alpha отправляет только текущий текст в `gpt-4.1-mini` через [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses). Модель исправляет вероятные ошибки распознавания, грамматику и формулировки, сохраняя смысл, ограничения, технические термины и исходные языки. Она переписывает промпт, а не отвечает на него. Оверлей показывает **Polishing prompt…**. Экран, clipboard и предыдущая история в запрос не входят; `store: false` отключает сохранение ответа для последующего получения через API.
+
+Дополнительный запрос увеличивает время обработки и оплачивается тем же OpenAI API key. При ошибке, timeout или неполном ответе вставляется исходная транскрипция с уведомлением **Original text inserted**. В Transcription History записи отмечены **Prompt input**; пункт **Original transcription** позволяет посмотреть и скопировать исходный текст. История остаётся локальной, включая оригинал. Для обычного ввода выберите **Input mode → Dictation**.
+
+## Dictation cleanup
+
+В Settings называется **Dictation cleanup**, по умолчанию выключен и применяется только в Dictation. В Prompt input используется отдельный шаг переписывания. При включении prompt разрешает только осторожную пунктуацию, пробелы и регистр, продолжая запрещать перевод, перефразирование и удаление технических терминов.
 
 ## Usage Insights
 
@@ -94,7 +102,7 @@ Forced Russian и Forced English доступны только как необя
 
 ## Сборка и тесты
 
-Требования: macOS 14+, Xcode Command Line Tools и XcodeGen.
+Требования: macOS 14+, полный Xcode и XcodeGen.
 
 ```bash
 brew install xcodegen

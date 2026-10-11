@@ -40,7 +40,12 @@ private struct ClipboardSnapshot {
 
 @MainActor
 final class TextInsertionService {
-    func insert(_ text: String, into target: NSRunningApplication) async throws {
+    /// `onDelivered` runs as soon as the text reaches the target, before the clipboard is restored.
+    func insert(
+        _ text: String,
+        into target: NSRunningApplication,
+        onDelivered: () -> Void
+    ) async throws {
         try Task.checkCancellation()
         guard AXIsProcessTrusted() else { throw TextInsertionError.accessibilityDenied }
         guard !target.isTerminated else { throw TextInsertionError.targetUnavailable }
@@ -53,10 +58,11 @@ final class TextInsertionService {
         if !Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier),
            insertUsingAccessibility(text) {
             Log.insertion.info("Inserted text using Accessibility selected-text attribute")
+            onDelivered()
             return
         }
 
-        try await pasteWithClipboardPreservation(text, target: target)
+        try await pasteWithClipboardPreservation(text, target: target, onDelivered: onDelivered)
         Log.insertion.info("Inserted text using preserved-clipboard paste into \(bundleIdentifier, privacy: .public)")
     }
 
@@ -158,9 +164,18 @@ final class TextInsertionService {
 
     private func pasteWithClipboardPreservation(
         _ text: String,
-        target: NSRunningApplication
+        target: NSRunningApplication,
+        onDelivered: () -> Void
     ) async throws {
-        try await Self.withPreservedClipboard(text, pasteboard: .general) {
+        let restoreDelay: Duration = Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier)
+            ? .milliseconds(700)
+            : .milliseconds(350)
+        try await Self.withPreservedClipboard(
+            text,
+            pasteboard: .general,
+            restoreDelay: restoreDelay,
+            onDelivered: onDelivered
+        ) {
             guard let source = CGEventSource(stateID: .combinedSessionState),
                   let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),
                   let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) else {
@@ -175,15 +190,16 @@ final class TextInsertionService {
                 keyDown.post(tap: .cghidEventTap)
                 keyUp.post(tap: .cghidEventTap)
             }
-
-            let restoreDelay = Self.prefersClipboardPaste(bundleIdentifier: target.bundleIdentifier) ? 700 : 350
-            try await Task.sleep(for: .milliseconds(restoreDelay))
         }
     }
 
+    /// Pastes `text`, reports delivery, then waits `restoreDelay` so the target can read the
+    /// clipboard before the user's previous contents come back.
     static func withPreservedClipboard(
         _ text: String,
         pasteboard: NSPasteboard,
+        restoreDelay: Duration,
+        onDelivered: () -> Void,
         performPaste: () async throws -> Void
     ) async throws {
         try Task.checkCancellation()
@@ -198,5 +214,7 @@ final class TextInsertionService {
         ownedChangeCount = pasteboard.changeCount
         try Task.checkCancellation()
         try await performPaste()
+        onDelivered()
+        try await Task.sleep(for: restoreDelay)
     }
 }

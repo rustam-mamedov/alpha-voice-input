@@ -8,7 +8,6 @@ final class AppModel: ObservableObject {
         case listening
         case transcribing
         case polishing
-        case inserting
         case success
         case originalInserted
         case canceled
@@ -20,7 +19,6 @@ final class AppModel: ObservableObject {
             case .listening: return "Listening…"
             case .transcribing: return "Transcribing…"
             case .polishing: return "Polishing prompt…"
-            case .inserting: return "Inserting…"
             case .success: return "Inserted"
             case .originalInserted: return "Original text inserted"
             case .canceled: return "Canceled"
@@ -34,7 +32,6 @@ final class AppModel: ObservableObject {
             case .listening: return "waveform.circle.fill"
             case .transcribing: return "ellipsis.circle"
             case .polishing: return "sparkles"
-            case .inserting: return "text.cursor"
             case .success: return "checkmark.circle.fill"
             case .originalInserted: return "info.circle.fill"
             case .canceled: return "xmark.circle"
@@ -43,6 +40,14 @@ final class AppModel: ObservableObject {
         }
 
         var showsOverlay: Bool { self != .idle }
+
+        /// Cancellation and insertion confirmations are informational; they never block the next recording.
+        var allowsNewRecording: Bool {
+            switch self {
+            case .idle, .canceled, .success, .originalInserted: return true
+            case .listening, .transcribing, .polishing, .error: return false
+            }
+        }
     }
 
     /// What the overlay shows after a hands-free recording is discarded.
@@ -64,6 +69,11 @@ final class AppModel: ObservableObject {
     }
 
     nonisolated static let canceledDisplayDuration: TimeInterval = 1.8
+
+    /// How much longer an outcome stays up after already showing for `elapsed`, never more than `duration`.
+    nonisolated static func remainingDisplayTime(_ duration: TimeInterval, shownFor elapsed: TimeInterval) -> TimeInterval {
+        min(duration, max(0, duration - elapsed))
+    }
 
     @Published var phase: Phase = .idle
     @Published var sessionInputMode: InputMode = .dictation

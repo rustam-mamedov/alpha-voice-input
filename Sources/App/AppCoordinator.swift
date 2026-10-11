@@ -46,6 +46,8 @@ final class AppCoordinator {
     private var pushToTalkIsHeld = false
     private var beginTask: Task<Void, Never>?
     private var processTask: Task<Void, Never>?
+    /// A start pressed while the previous insertion was still restoring the clipboard.
+    private var pendingStart: RecordingMode?
     private var inputConfiguration: DictationConfiguration?
     private var targetApplication: NSRunningApplication?
     private var resetTask: Task<Void, Never>?
@@ -95,15 +97,18 @@ final class AppCoordinator {
     }
 
     func retryHotkey() {
+        pendingStart = nil
         hotkey.stop()
         startHotkey()
     }
 
     func setShortcutCaptureActive(_ isActive: Bool) {
+        if isActive { pendingStart = nil }
         hotkey.isSuspended = isActive
     }
 
     func shutdown() {
+        pendingStart = nil
         completeUsage(outcome: .cancelled, cancellationReason: .applicationTerminated)
         beginTask?.cancel()
         processTask?.cancel()
@@ -118,9 +123,17 @@ final class AppCoordinator {
     }
 
     private func startRecording(mode: RecordingMode) {
-        // A cancellation confirmation is informational; it must not block an immediate retry.
-        guard model.phase == .idle || model.phase == .canceled, recordingMode == nil else { return }
-        if model.phase == .canceled {
+        // A confirmation must not block an immediate retry.
+        guard model.phase.allowsNewRecording, recordingMode == nil else { return }
+        // Load-bearing: the previous session must finish first, or its cleanup would clear this
+        // session's target and usage record. The press waits for it instead of being dropped.
+        guard processTask == nil else {
+            // Only an insertion finishing behind its outcome is about to end; anything else could take seconds.
+            if model.phase == .success || model.phase == .originalInserted { pendingStart = mode }
+            return
+        }
+        pendingStart = nil
+        if model.phase != .idle {
             resetTask?.cancel()
             model.phase = .idle
         }
@@ -198,6 +211,8 @@ final class AppCoordinator {
 
     private func handleKeyUp() {
         pushToTalkIsHeld = false
+        // Released before the previous insertion finished, so there is nothing to record.
+        if pendingStart == .pushToTalk { pendingStart = nil }
         guard recordingMode == .pushToTalk else { return }
         if model.phase == .listening { finishRecording() }
     }
@@ -222,6 +237,11 @@ final class AppCoordinator {
             } else {
                 cancelHandsFreeRecording(reason: .shortcutToggle)
             }
+            return
+        }
+        // A second toggle withdraws a start still waiting for the previous insertion.
+        if pendingStart == .handsFree {
+            pendingStart = nil
             return
         }
         startRecording(mode: .handsFree)
@@ -292,6 +312,10 @@ final class AppCoordinator {
         defer {
             try? FileManager.default.removeItem(at: recording.url)
             processTask = nil
+            if let mode = pendingStart {
+                pendingStart = nil
+                startRecording(mode: mode)
+            }
         }
 
         guard let apiKey = try? keychain.loadAPIKey(), !apiKey.isEmpty else {
@@ -366,11 +390,18 @@ final class AppCoordinator {
             return
         }
 
-        model.phase = .inserting
+        // The processing spinner stays up until the text lands; the outcome appears right then,
+        // while the clipboard restore finishes behind it.
+        let outcome: AppModel.Phase = processed.polishingFailed ? .originalInserted : .success
+        let outcomeSeconds: TimeInterval = processed.polishingFailed ? 3 : 0.8
         let insertionStartedAt = Date()
+        var deliveredAt: Date?
         do {
             try Task.checkCancellation()
-            try await inserter.insert(processed.text, into: destinationApplication)
+            try await inserter.insert(processed.text, into: destinationApplication) {
+                deliveredAt = Date()
+                model.phase = outcome
+            }
             try Task.checkCancellation()
             completeUsage(
                 outcome: .success,
@@ -381,8 +412,17 @@ final class AppCoordinator {
                 languages: languages,
                 transcriptionID: historyEntry?.id
             )
-            showTemporary(processed.polishingFailed ? .originalInserted : .success,
-                          seconds: processed.polishingFailed ? 3 : 0.8)
+            // Shown since delivery; it stays up for the rest of its time, counted from then.
+            if let deliveredAt {
+                // If something else (such as a hotkey error) replaced the outcome, its own timer owns it.
+                if model.phase == outcome {
+                    scheduleIdle(after: AppModel.remainingDisplayTime(
+                        outcomeSeconds, shownFor: Date().timeIntervalSince(deliveredAt)
+                    ))
+                }
+            } else {
+                showTemporary(outcome, seconds: outcomeSeconds)
+            }
         } catch {
             guard !Task.isCancelled else { return }
             completeUsage(
@@ -449,11 +489,18 @@ final class AppCoordinator {
     }
 
     private func showTemporary(_ phase: AppModel.Phase, seconds: TimeInterval) {
-        resetTask?.cancel()
         model.phase = phase
+        scheduleIdle(after: seconds)
+    }
+
+    /// Returns to idle later without re-publishing the phase, which would re-announce it to VoiceOver.
+    private func scheduleIdle(after seconds: TimeInterval) {
+        resetTask?.cancel()
+        let shownPhase = model.phase
         resetTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
+            // A stale timer must never end a phase it wasn't scheduled for, such as a new recording.
+            guard !Task.isCancelled, self?.model.phase == shownPhase else { return }
             self?.model.phase = .idle
         }
     }

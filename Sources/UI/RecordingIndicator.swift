@@ -108,12 +108,6 @@ struct AuraPresentation: Equatable {
             subtitle = "Improving clarity, preserving your intent"
             glyph = .symbol("sparkles")
             isAnimated = true
-        case .inserting:
-            tone = sessionTone
-            title = phase.title
-            subtitle = "Returning to your text field"
-            glyph = .symbol("text.cursor")
-            isAnimated = true
         case .success:
             tone = .success
             title = phase.title
@@ -361,7 +355,7 @@ private struct AuraCapsule: View {
     let modeSwitchCount: Int
     let animates: Bool
 
-    /// Transcribing, polishing and inserting spin faster than listening.
+    /// Transcribing and polishing spin faster than listening.
     private var isWorking: Bool { presentation.isAnimated && presentation.glyph != .voice }
 
     var body: some View {
@@ -650,7 +644,9 @@ private struct AuraOrb: View {
                     .blendMode(.screen)
             }
             LinearGradient(colors: [.clear, palette.orbShade], startPoint: .center, endPoint: .bottom)
+            // Glyphs swap instantly: a crossfade would freeze the outgoing spinner once the clock pauses.
             glyphView(time: time)
+                .transaction { $0.animation = nil }
             Circle().fill(RadialGradient(
                 colors: [.white.opacity(0.6), .white.opacity(0)],
                 center: UnitPoint(x: 0.3, y: 0.22),

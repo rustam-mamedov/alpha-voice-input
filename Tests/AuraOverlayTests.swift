@@ -109,9 +109,24 @@ final class AuraOverlayTests: XCTestCase {
         XCTAssertFalse(transcribing.showsLiveTimer)
 
         XCTAssertEqual(presentation(.polishing, mode: .promptInput, handsFree: false).glyph, .symbol("sparkles"))
-        let inserting = presentation(.inserting, mode: .dictation, handsFree: false)
-        XCTAssertEqual(inserting.tone, .dictation)
-        XCTAssertEqual(inserting.glyph, .symbol("text.cursor"))
+        XCTAssertEqual(presentation(.transcribing, mode: .dictation, handsFree: false).tone, .dictation)
+    }
+
+    func testConfirmationsAllowTheNextRecordingButWorkInProgressAndErrorsDoNot() {
+        for phase: AppModel.Phase in [.idle, .canceled, .success, .originalInserted] {
+            XCTAssertTrue(phase.allowsNewRecording, "\(phase)")
+        }
+        for phase: AppModel.Phase in [.listening, .transcribing, .polishing, .error("Microphone unavailable")] {
+            XCTAssertFalse(phase.allowsNewRecording, "\(phase)")
+        }
+    }
+
+    func testInsertedStaysUpForItsFullDurationCountedFromDelivery() {
+        // Shown at delivery; the clipboard restore already used part of the time.
+        XCTAssertEqual(AppModel.remainingDisplayTime(0.8, shownFor: 0.7), 0.1, accuracy: 0.0001)
+        XCTAssertEqual(AppModel.remainingDisplayTime(3, shownFor: 0.35), 2.65, accuracy: 0.0001)
+        XCTAssertEqual(AppModel.remainingDisplayTime(0.8, shownFor: 2), 0)
+        XCTAssertEqual(AppModel.remainingDisplayTime(0.8, shownFor: -60), 0.8, "A clock jump must not extend it")
     }
 
     func testOutcomesUseDistinctTonesAndStayStill() {

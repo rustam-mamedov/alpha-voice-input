@@ -195,7 +195,9 @@ final class PromptInputTests: XCTestCase {
     @MainActor
     func testCancelledInsertionDoesNotTouchTargetOrClipboard() async {
         let task = Task { @MainActor in
-            try await TextInsertionService().insert("must not paste", into: NSRunningApplication.current)
+            try await TextInsertionService().insert("must not paste", into: NSRunningApplication.current) {
+                XCTFail("A cancelled insertion is never delivered")
+            }
         }
         task.cancel()
         do { try await task.value; XCTFail("Cancelled insertion must stop") }
@@ -208,7 +210,9 @@ final class PromptInputTests: XCTestCase {
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("old clipboard", forType: .string)
         do {
-            try await TextInsertionService.withPreservedClipboard("dictation", pasteboard: pasteboard) {
+            try await TextInsertionService.withPreservedClipboard(
+                "dictation", pasteboard: pasteboard, restoreDelay: .zero, onDelivered: {}
+            ) {
                 XCTAssertEqual(pasteboard.string(forType: .string), "dictation")
                 throw CancellationError()
             }
@@ -216,11 +220,74 @@ final class PromptInputTests: XCTestCase {
         } catch { XCTAssertTrue(error is CancellationError) }
         XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
 
-        try await TextInsertionService.withPreservedClipboard("dictation", pasteboard: pasteboard) {
+        try await TextInsertionService.withPreservedClipboard(
+            "dictation", pasteboard: pasteboard, restoreDelay: .zero, onDelivered: {}
+        ) {
             pasteboard.clearContents()
             pasteboard.setString("user copied something", forType: .string)
         }
         XCTAssertEqual(pasteboard.string(forType: .string), "user copied something")
+    }
+
+    @MainActor
+    func testDeliveryIsReportedBeforeTheClipboardRestoreWait() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("old clipboard", forType: .string)
+        let restoreDelay = Duration.milliseconds(400)
+        let clock = ContinuousClock()
+        let start = clock.now
+        var events: [String] = []
+        var deliveredAfter: Duration?
+
+        try await TextInsertionService.withPreservedClipboard(
+            "dictation",
+            pasteboard: pasteboard,
+            restoreDelay: restoreDelay,
+            onDelivered: {
+                events.append("delivered with \(pasteboard.string(forType: .string) ?? "nothing")")
+                deliveredAfter = clock.now - start
+            }
+        ) {
+            events.append("paste")
+        }
+
+        XCTAssertEqual(events, ["paste", "delivered with dictation"])
+        XCTAssertLessThan(try XCTUnwrap(deliveredAfter), restoreDelay, "Inserted must not wait for the clipboard restore")
+        XCTAssertGreaterThanOrEqual(clock.now - start, restoreDelay, "The target still gets time to read the clipboard")
+        XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
+
+        do {
+            try await TextInsertionService.withPreservedClipboard(
+                "dictation",
+                pasteboard: pasteboard,
+                restoreDelay: .zero,
+                onDelivered: { XCTFail("A failed paste must never be reported as inserted") }
+            ) {
+                throw TextInsertionError.pasteFailed
+            }
+            XCTFail("The paste failure must propagate")
+        } catch { XCTAssertEqual(error as? TextInsertionError, .pasteFailed) }
+    }
+
+    @MainActor
+    func testClipboardHoldsDictationThroughTheWaitAndRestoresWhenCancelled() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("old clipboard", forType: .string)
+        let paste = Task { @MainActor in
+            try await TextInsertionService.withPreservedClipboard(
+                "dictation", pasteboard: pasteboard, restoreDelay: .seconds(10), onDelivered: {}
+            ) {}
+        }
+
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(pasteboard.string(forType: .string), "dictation", "The target reads the clipboard during the wait")
+
+        paste.cancel()
+        do { try await paste.value; XCTFail("Cancellation must propagate") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
     }
 
     func testNewOverlayPhasesHaveClearTitlesAndRemainVisible() {

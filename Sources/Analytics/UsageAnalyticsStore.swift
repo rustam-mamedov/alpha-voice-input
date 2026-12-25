@@ -109,7 +109,7 @@ final class UsageAnalyticsStore: ObservableObject {
         return try JSONEncoder.storage.encode(export)
     }
 
-    static func wordCount(_ text: String) -> Int {
+    nonisolated static func wordCount(_ text: String) -> Int {
         text.split(whereSeparator: \.isWhitespace).count
     }
 

@@ -13,10 +13,7 @@ final class OnboardingFlowModel: ObservableObject {
 
 @MainActor
 final class OnboardingWindowController: NSWindowController {
-    let flow: OnboardingFlowModel
-
-    init(flow: OnboardingFlowModel, rootView: OnboardingView) {
-        self.flow = flow
+    init(rootView: OnboardingView) {
         let hostingController = NSHostingController(rootView: rootView)
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Welcome to Alpha Voice Input"
@@ -30,8 +27,7 @@ final class OnboardingWindowController: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(fromBeginning: Bool, using presenter: AppWindowPresenter) {
-        if fromBeginning { flow.step = 0 }
+    func show(using presenter: AppWindowPresenter) {
         presenter.present(self, center: true)
     }
 }

@@ -106,8 +106,14 @@ enum InsertionStrategy: Equatable {
 }
 
 @MainActor
-final class TextInsertionService {
-    /// `onDelivered` runs as soon as the text reaches the target, before the clipboard is restored.
+protocol TextInserting {
+    /// Puts the text at the cursor of `target`. `onDelivered` runs once, as soon as the text is there; the
+    /// method returns later, after the clipboard is restored.
+    func insert(_ text: String, into target: NSRunningApplication, onDelivered: () -> Void) async throws
+}
+
+@MainActor
+final class TextInsertionService: TextInserting {
     func insert(
         _ text: String,
         into target: NSRunningApplication,

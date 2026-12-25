@@ -259,8 +259,8 @@ final class HotkeyManagerTests: XCTestCase {
     }
 
     func testMissedKeyUpIsReportedWhenTheTapRecovers() async {
-        var isHeld = true
-        let manager = HotkeyManager(isShortcutHeld: { _ in isHeld })
+        let keyboard = Keyboard()
+        let manager = HotkeyManager(isShortcutHeld: { _ in keyboard.isShortcutHeld })
         var events: [String] = []
         manager.onKeyDown = { events.append("down") }
         manager.onKeyUp = { events.append("up") }
@@ -269,7 +269,7 @@ final class HotkeyManagerTests: XCTestCase {
         await flushCallbacks()
         XCTAssertEqual(events, ["down"], "Still held, so the recording goes on")
 
-        isHeld = false
+        keyboard.isShortcutHeld = false
         route(manager, .tapDisabledByTimeout, 0, [], 0.2)
         await flushCallbacks()
         XCTAssertEqual(events, ["down", "up"])
@@ -334,4 +334,9 @@ final class HotkeyManagerTests: XCTestCase {
             DispatchQueue.main.async { continuation.resume() }
         }
     }
+}
+
+@MainActor
+private final class Keyboard {
+    var isShortcutHeld = true
 }

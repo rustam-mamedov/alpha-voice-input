@@ -42,7 +42,8 @@ final class PermissionManager: ObservableObject {
     }
 
     func requestAccessibility() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        // The value of kAXTrustedCheckOptionPrompt, which Swift 6 rejects because it is a global variable.
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
         refresh()
     }

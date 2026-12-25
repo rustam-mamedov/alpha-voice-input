@@ -21,14 +21,38 @@ enum AudioRecorderError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .microphoneDenied: return "Microphone permission is required"
-        case .couldNotStart: return "Could not start audio recording"
+        case .microphoneDenied: "Microphone permission is required"
+        case .couldNotStart: "Could not start audio recording"
         }
     }
 }
 
 @MainActor
-final class AudioRecorder {
+protocol AudioRecording: AnyObject {
+    /// Loudness from 0 to 1, reported about twenty times a second.
+    var onLevelChange: ((Float) -> Void)? { get set }
+    func start() async throws
+    /// Ends the recording. The caller owns the file from here on and must delete it.
+    func stop() -> RecordingResult?
+    /// Ends the recording and deletes its file. Does nothing when no recording is running.
+    func cancel()
+}
+
+@MainActor
+final class AudioRecorder: AudioRecording {
+    /// Separate from other temporary files, so that everything in it can be deleted.
+    nonisolated static let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("\(AppIdentity.bundleIdentifier).recordings", isDirectory: true)
+
+    static func removeLeftovers(in directory: URL = directory) {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: directory)
+        } catch {
+            Log.audio.error("Could not delete old recordings: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     var onLevelChange: ((Float) -> Void)?
 
     private var recorder: AVAudioRecorder?
@@ -44,11 +68,12 @@ final class AudioRecorder {
         } else {
             allowed = status == .authorized
         }
+        // The recording may have been cancelled while the permission prompt was open.
+        try Task.checkCancellation()
         guard allowed else { throw AudioRecorderError.microphoneDenied }
 
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("openai-voice-\(UUID().uuidString)")
-            .appendingPathExtension("m4a")
+        try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
+        let url = Self.directory.appendingPathComponent("\(UUID().uuidString).m4a")
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: 24_000,
@@ -59,7 +84,10 @@ final class AudioRecorder {
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
         newRecorder.isMeteringEnabled = true
         newRecorder.prepareToRecord()
-        guard newRecorder.record() else { throw AudioRecorderError.couldNotStart }
+        guard newRecorder.record() else {
+            newRecorder.deleteRecording()
+            throw AudioRecorderError.couldNotStart
+        }
 
         recorder = newRecorder
         startedAt = Date()

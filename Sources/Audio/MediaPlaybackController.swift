@@ -2,6 +2,7 @@ import AppKit
 import CoreFoundation
 import Darwin
 import Foundation
+import os
 
 struct MediaPlaybackState: Equatable, Sendable {
     let pid: Int32
@@ -13,18 +14,25 @@ struct MediaPlaybackState: Equatable, Sendable {
 private struct MediaRemoteNowPlayingInfo: Sendable {
     let playbackRate: Double?
     let hasPlayableContent: Bool
+
+    init(_ info: NSDictionary?) {
+        let prefix = "kMRMediaRemoteNowPlayingInfo"
+        playbackRate = (info?["\(prefix)PlaybackRate"] as? NSNumber)?.doubleValue
+        hasPlayableContent = ["UniqueIdentifier", "Title", "Duration"].contains { info?["\(prefix)\($0)"] != nil }
+    }
 }
 
+/// Talks to the private MediaRemote framework: macOS has no public API to pause another app's playback.
+@MainActor
 private final class MediaRemoteBridge {
-    typealias PlaybackStateCallback = @convention(block) (Bool) -> Void
-    typealias PIDCallback = @convention(block) (Int32) -> Void
-    typealias NowPlayingInfoCallback = @convention(block) (CFDictionary?) -> Void
-    typealias GetPlaybackState = @convention(c) (DispatchQueue, PlaybackStateCallback) -> Void
-    typealias GetPID = @convention(c) (DispatchQueue, PIDCallback) -> Void
-    typealias GetNowPlayingInfo = @convention(c) (DispatchQueue, NowPlayingInfoCallback) -> Void
+    typealias PlaybackStateCallback = @convention(block) @Sendable (Bool) -> Void
+    typealias PIDCallback = @convention(block) @Sendable (Int32) -> Void
+    typealias NowPlayingInfoCallback = @convention(block) @Sendable (CFDictionary?) -> Void
+    typealias GetPlaybackState = @convention(c) (DispatchQueue, @escaping PlaybackStateCallback) -> Void
+    typealias GetPID = @convention(c) (DispatchQueue, @escaping PIDCallback) -> Void
+    typealias GetNowPlayingInfo = @convention(c) (DispatchQueue, @escaping NowPlayingInfoCallback) -> Void
     typealias SendCommand = @convention(c) (Int, CFDictionary?) -> Bool
 
-    private let handle: UnsafeMutableRawPointer
     private let getPlaybackState: GetPlaybackState
     private let getPID: GetPID
     private let getNowPlayingInfo: GetNowPlayingInfo
@@ -39,14 +47,11 @@ private final class MediaRemoteBridge {
               let commandSymbol = dlsym(handle, "MRMediaRemoteSendCommand") else {
             return nil
         }
-        self.handle = handle
         getPlaybackState = unsafeBitCast(stateSymbol, to: GetPlaybackState.self)
         getPID = unsafeBitCast(pidSymbol, to: GetPID.self)
         getNowPlayingInfo = unsafeBitCast(infoSymbol, to: GetNowPlayingInfo.self)
         sendCommand = unsafeBitCast(commandSymbol, to: SendCommand.self)
     }
-
-    deinit { dlclose(handle) }
 
     func state() async -> MediaPlaybackState? {
         async let playing = isPlaying()
@@ -83,69 +88,44 @@ private final class MediaRemoteBridge {
     }
 
     private func isPlaying() async -> Bool? {
-        await withCheckedContinuation { continuation in
-            let resolver = OptionalValueResolver<Bool>(continuation: continuation)
-            let callback: PlaybackStateCallback = { resolver.resolve($0) }
-            getPlaybackState(.main, callback)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                resolver.resolve(nil)
-            }
-        }
+        await answer { reply in getPlaybackState(.main) { reply($0) } }
     }
 
     private func nowPlayingPID() async -> Int32? {
-        await withCheckedContinuation { continuation in
-            let resolver = OptionalValueResolver<Int32>(continuation: continuation)
-            let callback: PIDCallback = { resolver.resolve($0) }
-            getPID(.main, callback)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                resolver.resolve(nil)
-            }
-        }
+        await answer { reply in getPID(.main) { reply($0) } }
     }
 
     private func nowPlayingInfo() async -> MediaRemoteNowPlayingInfo? {
+        await answer { reply in
+            getNowPlayingInfo(.main) { reply(MediaRemoteNowPlayingInfo($0 as NSDictionary?)) }
+        }
+    }
+
+    /// MediaRemote may never call back, so every question has a deadline.
+    private func answer<Value: Sendable>(
+        _ ask: (_ reply: @escaping @Sendable (Value?) -> Void) -> Void
+    ) async -> Value? {
         await withCheckedContinuation { continuation in
-            let resolver = OptionalValueResolver<MediaRemoteNowPlayingInfo>(continuation: continuation)
-            let callback: NowPlayingInfoCallback = { information in
-                guard let dictionary = information as NSDictionary? else {
-                    resolver.resolve(MediaRemoteNowPlayingInfo(
-                        playbackRate: nil,
-                        hasPlayableContent: false
-                    ))
-                    return
-                }
-                let playbackRate = (dictionary["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue
-                let hasPlayableContent =
-                    dictionary["kMRMediaRemoteNowPlayingInfoUniqueIdentifier"] != nil ||
-                    dictionary["kMRMediaRemoteNowPlayingInfoTitle"] != nil ||
-                    dictionary["kMRMediaRemoteNowPlayingInfoDuration"] != nil
-                resolver.resolve(MediaRemoteNowPlayingInfo(
-                    playbackRate: playbackRate,
-                    hasPlayableContent: hasPlayableContent
-                ))
-            }
-            getNowPlayingInfo(.main, callback)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                resolver.resolve(nil)
-            }
+            let firstReply = FirstReply(continuation)
+            ask { firstReply.resume(returning: $0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { firstReply.resume(returning: nil) }
         }
     }
 }
 
-private final class OptionalValueResolver<Value>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Value?, Never>?
+/// Resumes its continuation once, with whichever value comes first.
+private final class FirstReply<Value: Sendable>: Sendable {
+    private let continuation: OSAllocatedUnfairLock<CheckedContinuation<Value?, Never>?>
 
-    init(continuation: CheckedContinuation<Value?, Never>) {
-        self.continuation = continuation
+    init(_ continuation: CheckedContinuation<Value?, Never>) {
+        self.continuation = OSAllocatedUnfairLock(initialState: continuation)
     }
 
-    func resolve(_ value: Value?) {
-        lock.lock()
-        let pending = continuation
-        continuation = nil
-        lock.unlock()
+    func resume(returning value: Value?) {
+        let pending = continuation.withLock { continuation in
+            defer { continuation = nil }
+            return continuation
+        }
         pending?.resume(returning: value)
     }
 }
@@ -157,6 +137,10 @@ final class MediaPlaybackController {
         case pause = 1
     }
 
+    /// Since macOS 15.4 MediaRemote answers only Apple's own processes; everyone else sees no player at all.
+    static let isSupportedBySystem = if #available(macOS 15.4, *) { false } else { true }
+
+    let isAvailable: Bool
     private let playbackState: () async -> MediaPlaybackState?
     private let commandSender: (Command) -> Bool
     private let processIsRunning: (Int32) -> Bool
@@ -166,8 +150,9 @@ final class MediaPlaybackController {
     var pausedByVoiceInput: Bool { pausedSession != nil }
 
     convenience init() {
-        let bridge = MediaRemoteBridge()
+        let bridge = Self.isSupportedBySystem ? MediaRemoteBridge() : nil
         self.init(
+            isAvailable: bridge != nil,
             playbackState: { await bridge?.state() },
             commandSender: { bridge?.send($0) ?? false },
             processIsRunning: { pid in
@@ -178,10 +163,12 @@ final class MediaPlaybackController {
     }
 
     init(
+        isAvailable: Bool = true,
         playbackState: @escaping () async -> MediaPlaybackState?,
         commandSender: @escaping (Command) -> Bool,
         processIsRunning: @escaping (Int32) -> Bool = { _ in true }
     ) {
+        self.isAvailable = isAvailable
         self.playbackState = playbackState
         self.commandSender = commandSender
         self.processIsRunning = processIsRunning

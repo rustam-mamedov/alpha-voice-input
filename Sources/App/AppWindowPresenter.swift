@@ -4,28 +4,15 @@ import AppKit
 /// window is open. This makes Settings and onboarding reachable from the Dock
 /// and Command-Tab without leaving a permanent Dock icon behind.
 @MainActor
-final class AppWindowPresenter {
+final class AppWindowPresenter: NSObject {
     private let trackedWindows = NSHashTable<NSWindow>.weakObjects()
     private weak var mostRecentWindow: NSWindow?
-    private var closeObserver: NSObjectProtocol?
 
-    init() {
-        closeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let closingWindow = notification.object as? NSWindow else { return }
-            Task { @MainActor [weak self] in
-                self?.windowWillClose(closingWindow)
-            }
-        }
-    }
-
-    deinit {
-        if let closeObserver {
-            NotificationCenter.default.removeObserver(closeObserver)
-        }
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification, object: nil
+        )
     }
 
     func present(_ controller: NSWindowController, center: Bool = false) {
@@ -57,7 +44,8 @@ final class AppWindowPresenter {
         }
     }
 
-    private func windowWillClose(_ closingWindow: NSWindow) {
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard let closingWindow = notification.object as? NSWindow else { return }
         if mostRecentWindow === closingWindow {
             mostRecentWindow = trackedWindows.allObjects.first {
                 $0 !== closingWindow && $0.isVisible

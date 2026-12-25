@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var coordinator = AppCoordinator(
         model: model,
         settings: settings,
-        keychain: keychain,
         permissions: permissions,
         history: history,
         analytics: analytics
@@ -36,7 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var historyWindow = TranscriptionHistoryWindowController(store: history, analytics: analytics)
     private lazy var usageInsightsWindow = UsageInsightsWindowController(store: analytics, settings: settings)
     private lazy var onboardingWindow = OnboardingWindowController(
-        flow: onboardingFlow,
         rootView: OnboardingView(
             flow: onboardingFlow,
             settings: settings,
@@ -52,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A crash or a power cut can leave an audio file behind.
+        AudioRecorder.removeLeftovers()
         _ = overlay
         analytics.backfill(from: history.entries)
         statusBar.onOpenSettings = { [weak self] in
@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onOpenOnboarding = { [weak self] in
             guard let self else { return }
             self.analytics.recordInteraction(.onboardingOpened)
-            self.onboardingWindow.show(fromBeginning: false, using: self.windowPresenter)
+            self.onboardingWindow.show(using: self.windowPresenter)
         }
         statusBar.onRetryHotkey = { [weak self] in self?.coordinator.retryHotkey() }
 
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !settings.didCompleteOnboarding {
-            onboardingWindow.show(fromBeginning: false, using: windowPresenter)
+            onboardingWindow.show(using: windowPresenter)
         }
         Log.app.info("Alpha Voice Input launched")
     }
@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         coordinator.shutdown()
+        AudioRecorder.removeLeftovers()
     }
 
     private func completeOnboarding() {

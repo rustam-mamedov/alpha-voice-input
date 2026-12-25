@@ -2,81 +2,95 @@ import AppKit
 import Combine
 import Foundation
 
+/// Runs a dictation from the key press to the inserted text.
+///
+/// Everything that belongs to one recording lives in `session`. There is at most one: a session ends only
+/// after its text is inserted and the clipboard is restored, or when it fails or is cancelled.
 @MainActor
 final class AppCoordinator {
-    private enum RecordingMode: Equatable {
+    @MainActor
+    struct Dependencies {
+        var hotkey = HotkeyManager()
+        var recorder: any AudioRecording = AudioRecorder()
+        var mediaPlayback = MediaPlaybackController()
+        var transcriber = TranscriptionService()
+        var polisher: any PromptPolishing = PromptPolishingService()
+        var inserter: any TextInserting = TextInsertionService()
+        var loadAPIKey: () throws -> String? = { try KeychainService().loadAPIKey() }
+        var frontmostApplication: () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication }
+    }
+
+    private enum RecordingMode {
         case pushToTalk
         case handsFree
 
-        var usageMode: UsageRecordingMode {
-            switch self {
-            case .pushToTalk: return .pushToTalk
-            case .handsFree: return .handsFree
-            }
-        }
+        var usageMode: UsageRecordingMode { self == .pushToTalk ? .pushToTalk : .handsFree }
     }
 
-    private struct ActiveUsageSession {
-        let id: UUID
-        let startedAt: Date
-        let mode: UsageRecordingMode
-        let targetApplication: String?
-        let targetBundleIdentifier: String?
-        let languageMode: String
-        var smartCleanupEnabled: Bool
-        let mediaPauseEnabled: Bool
-        var mediaWasPaused: Bool
+    private struct Session {
+        enum Stage {
+            /// Waiting for the media player, the microphone permission or the microphone itself.
+            case starting
+            case recording
+            /// The microphone is off; the text is being transcribed, polished or inserted.
+            case processing
+        }
+
+        let mode: RecordingMode
+        let target: NSRunningApplication?
+        var configuration: DictationConfiguration
+        var stage: Stage = .starting
+        /// Push-to-talk only: a key released during startup ends the recording as soon as it begins.
+        var isShortcutHeld = true
+        /// Nil when the user has turned usage analytics off.
+        var usage: UsageSession?
     }
 
     private let model: AppModel
     private let settings: AppSettings
-    private let keychain: KeychainService
     private let permissions: PermissionManager
     private let history: TranscriptionHistoryStore
     private let analytics: UsageAnalyticsStore
-    private let hotkey = HotkeyManager()
-    private let recorder = AudioRecorder()
-    private let mediaPlayback = MediaPlaybackController()
-    private let transcriber = TranscriptionService()
-    private let promptProcessor = PromptInputProcessor(polisher: PromptPolishingService())
-    private let inserter = TextInsertionService()
+    private let dependencies: Dependencies
+    private let promptProcessor: PromptInputProcessor
     private let sounds = SoundFeedback()
 
-    private var recordingMode: RecordingMode?
-    private var pushToTalkIsHeld = false
-    private var beginTask: Task<Void, Never>?
-    private var processTask: Task<Void, Never>?
+    private var session: Session? {
+        didSet { sessionDidChange() }
+    }
+    /// Starts the recording, then transcribes and inserts it. Cancelled together with its session.
+    private var sessionTask: Task<Void, Never>?
     /// A start pressed while the previous insertion was still restoring the clipboard.
     private var pendingStart: RecordingMode?
-    private var inputConfiguration: DictationConfiguration?
-    private var targetApplication: NSRunningApplication?
     private var resetTask: Task<Void, Never>?
-    private var activeUsageSession: ActiveUsageSession?
     private var settingsCancellables = Set<AnyCancellable>()
+
+    private var hotkey: HotkeyManager { dependencies.hotkey }
+    private var recorder: any AudioRecording { dependencies.recorder }
 
     init(
         model: AppModel,
         settings: AppSettings,
-        keychain: KeychainService,
         permissions: PermissionManager,
         history: TranscriptionHistoryStore,
-        analytics: UsageAnalyticsStore
+        analytics: UsageAnalyticsStore,
+        dependencies: Dependencies = Dependencies()
     ) {
         self.model = model
         self.settings = settings
-        self.keychain = keychain
         self.permissions = permissions
         self.history = history
         self.analytics = analytics
-        hotkey.onKeyDown = { [weak self] in self?.handleKeyDown() }
+        self.dependencies = dependencies
+        promptProcessor = PromptInputProcessor(polisher: dependencies.polisher)
+
+        hotkey.onKeyDown = { [weak self] in self?.startRecording(mode: .pushToTalk) }
         hotkey.onKeyUp = { [weak self] in self?.handleKeyUp() }
         hotkey.onHandsFreeToggle = { [weak self] in self?.handleHandsFreeToggle() }
-        hotkey.onHandsFreeFinish = { [weak self] in self?.finishHandsFreeFromKeyboard() }
-        hotkey.onHandsFreeCancel = { [weak self] in self?.cancelHandsFreeRecording() }
+        hotkey.onHandsFreeFinish = { [weak self] in self?.finishHandsFree(orCancelBecause: .enterDuringStartup) }
+        hotkey.onHandsFreeCancel = { [weak self] in self?.cancelHandsFree(because: .escape) }
         hotkey.onInputModeToggle = { [weak self] in self?.toggleRecordingInputMode() }
-        hotkey.onAvailabilityChanged = { [weak self] available in
-            self?.model.hotkeyAvailable = available
-        }
+        hotkey.onAvailabilityChanged = { [weak self] available in self?.model.hotkeyAvailable = available }
         settings.$pushToTalkShortcut
             .combineLatest(settings.$handsFreeShortcut)
             .sink { [weak self] pushToTalk, handsFree in
@@ -84,16 +98,15 @@ final class AppCoordinator {
                 self?.hotkey.handsFreeShortcut = handsFree
             }
             .store(in: &settingsCancellables)
-        recorder.onLevelChange = { [weak self] level in
-            self?.model.audioLevel = Double(level)
-        }
+        recorder.onLevelChange = { [weak self] level in self?.model.audioLevel = Double(level) }
     }
 
     func startHotkey() {
         permissions.refresh()
-        if !hotkey.start() {
-            showTemporary(.error("Enable Accessibility & Input Monitoring"), seconds: 4)
-        }
+        guard !hotkey.start() else { return }
+        // Without global shortcuts nothing could stop a running recording.
+        if session?.stage != .processing { abandonSession(as: .cancelled) }
+        showTemporary(.error("Enable Accessibility & Input Monitoring"), seconds: 4)
     }
 
     func retryHotkey() {
@@ -109,155 +122,40 @@ final class AppCoordinator {
 
     func shutdown() {
         pendingStart = nil
-        completeUsage(outcome: .cancelled, cancellationReason: .applicationTerminated)
-        beginTask?.cancel()
-        processTask?.cancel()
         hotkey.stop()
-        recorder.cancel()
-        Task { await mediaPlayback.resumeIfNeeded() }
-        clearRecordingMode()
+        abandonSession(as: .cancelled, because: .applicationTerminated)
     }
 
-    private func handleKeyDown() {
-        startRecording(mode: .pushToTalk)
-    }
-
-    private func startRecording(mode: RecordingMode) {
-        // A confirmation must not block an immediate retry.
-        guard model.phase.allowsNewRecording, recordingMode == nil else { return }
-        // Load-bearing: the previous session must finish first, or its cleanup would clear this
-        // session's target and usage record. The press waits for it instead of being dropped.
-        guard processTask == nil else {
-            // Only an insertion finishing behind its outcome is about to end; anything else could take seconds.
-            if model.phase == .success || model.phase == .originalInserted { pendingStart = mode }
-            return
-        }
-        pendingStart = nil
-        if model.phase != .idle {
-            resetTask?.cancel()
-            model.phase = .idle
-        }
-        recordingMode = mode
-        let configuration = DictationConfiguration(settings: settings)
-        inputConfiguration = configuration
-        model.sessionInputMode = configuration.inputMode
-        hotkey.escapeCancelsHandsFree = mode == .handsFree
-        hotkey.enterFinishesHandsFree = mode == .handsFree
-        pushToTalkIsHeld = mode == .pushToTalk
-        model.isHandsFreeRecording = mode == .handsFree
-        targetApplication = NSWorkspace.shared.frontmostApplication
-        if analytics.isEnabled {
-            activeUsageSession = ActiveUsageSession(
-                id: UUID(),
-                startedAt: Date(),
-                mode: mode.usageMode,
-                targetApplication: targetApplication?.localizedName,
-                targetBundleIdentifier: targetApplication?.bundleIdentifier,
-                languageMode: settings.languageMode.rawValue,
-                smartCleanupEnabled: configuration.smartCleanup,
-                mediaPauseEnabled: settings.pauseMediaDuringRecording,
-                mediaWasPaused: false
-            )
-        }
-        resetTask?.cancel()
-
-        beginTask = Task { [weak self] in
-            guard let self else { return }
-            await self.beginRecording()
-        }
-    }
-
-    private func beginRecording() async {
-        defer { beginTask = nil }
-        do {
-            guard let apiKey = try keychain.loadAPIKey(), !apiKey.isEmpty else {
-                completeUsage(outcome: .setupRequired)
-                showTemporary(.error("Add your OpenAI API key in Settings"), seconds: 4)
-                clearRecordingMode()
-                return
-            }
-            _ = apiKey // Check early; retrieve again only when the recording is submitted.
-            if settings.pauseMediaDuringRecording {
-                let didPause = await mediaPlayback.pauseIfPlaying()
-                if var session = activeUsageSession {
-                    session.mediaWasPaused = didPause
-                    activeUsageSession = session
-                }
-            }
-            try Task.checkCancellation()
-            guard recordingMode != nil else { throw CancellationError() }
-            try await recorder.start()
-            try Task.checkCancellation()
-            guard recordingMode != nil else { throw CancellationError() }
-            model.listeningStartedAt = Date()
-            model.phase = .listening
-            hotkey.controlTapSwitchesInputMode = recordingMode == .handsFree
-            sounds.playStart(enabled: settings.soundsEnabled)
-            if recordingMode == .pushToTalk && !pushToTalkIsHeld { finishRecording() }
-        } catch is CancellationError {
-            completeUsage(outcome: .cancelled, cancellationReason: .startupCancelled)
-            recorder.cancel()
-            await mediaPlayback.resumeIfNeeded()
-            clearRecordingMode()
-            // An explicit hands-free cancel already shows its own confirmation.
-            if model.phase != .canceled { model.phase = .idle }
-        } catch {
-            completeUsage(outcome: .recordingFailed)
-            await mediaPlayback.resumeIfNeeded()
-            showTemporary(.error(error.localizedDescription), seconds: 4)
-            clearRecordingMode()
-        }
-    }
+    // MARK: - Shortcuts
 
     private func handleKeyUp() {
-        pushToTalkIsHeld = false
         // Released before the previous insertion finished, so there is nothing to record.
         if pendingStart == .pushToTalk { pendingStart = nil }
-        guard recordingMode == .pushToTalk else { return }
-        if model.phase == .listening { finishRecording() }
-    }
-
-    private func toggleRecordingInputMode() {
-        guard recordingMode == .handsFree, model.phase == .listening,
-              var configuration = inputConfiguration else { return }
-        configuration.toggleInputMode()
-        inputConfiguration = configuration
-        model.sessionInputMode = configuration.inputMode
-        model.modeSwitchCount += 1
-        if var session = activeUsageSession {
-            session.smartCleanupEnabled = configuration.smartCleanup
-            activeUsageSession = session
-        }
+        guard session?.mode == .pushToTalk else { return }
+        session?.isShortcutHeld = false
+        finishRecording()
     }
 
     private func handleHandsFreeToggle() {
-        if recordingMode == .handsFree {
-            if model.phase == .listening {
-                finishRecording()
-            } else {
-                cancelHandsFreeRecording(reason: .shortcutToggle)
-            }
-            return
-        }
         // A second toggle withdraws a start still waiting for the previous insertion.
         if pendingStart == .handsFree {
             pendingStart = nil
-            return
+        } else if session?.mode == .handsFree, session?.stage != .processing {
+            finishHandsFree(orCancelBecause: .shortcutToggle)
+        } else {
+            startRecording(mode: .handsFree)
         }
-        startRecording(mode: .handsFree)
     }
 
-    private func cancelHandsFreeRecording(reason: UsageCancellationReason = .escape) {
-        guard recordingMode == .handsFree else { return }
-        let elapsed = model.phase == .listening
-            ? model.listeningStartedAt.map { Date().timeIntervalSince($0) }
-            : nil
-        completeUsage(outcome: .cancelled, cancellationReason: reason)
-        beginTask?.cancel()
-        recorder.cancel()
-        Task { await mediaPlayback.resumeIfNeeded() }
-        targetApplication = nil
-        clearRecordingMode()
+    private func finishHandsFree(orCancelBecause reason: UsageCancellationReason) {
+        guard session?.mode == .handsFree else { return }
+        if session?.stage == .recording { finishRecording() } else { cancelHandsFree(because: reason) }
+    }
+
+    private func cancelHandsFree(because reason: UsageCancellationReason) {
+        guard let session, session.mode == .handsFree, session.stage != .processing else { return }
+        let elapsed = model.listeningStartedAt.map { Date().timeIntervalSince($0) }
+        abandonSession(as: .cancelled, because: reason)
         model.lastCancellation = AppModel.CancellationSummary(
             elapsed: elapsed,
             keyLabel: AppModel.CancellationSummary.keyLabel(
@@ -268,67 +166,110 @@ final class AppCoordinator {
         Log.audio.info("Hands-free recording cancelled (\(reason.rawValue, privacy: .public))")
     }
 
-    private func finishHandsFreeFromKeyboard() {
-        guard recordingMode == .handsFree else { return }
-        if model.phase == .listening {
-            finishRecording()
-        } else {
-            // If Enter lands during the very short startup phase, cancel cleanly.
-            cancelHandsFreeRecording(reason: .enterDuringStartup)
+    private func toggleRecordingInputMode() {
+        guard var current = session, current.mode == .handsFree, current.stage == .recording else { return }
+        current.configuration.toggleInputMode()
+        current.usage?.smartCleanupEnabled = current.configuration.smartCleanup
+        session = current
+        model.sessionInputMode = current.configuration.inputMode
+        model.modeSwitchCount += 1
+    }
+
+    // MARK: - Recording
+
+    private func startRecording(mode: RecordingMode) {
+        // A confirmation must not block an immediate retry.
+        guard model.phase.allowsNewRecording else { return }
+        guard session == nil else {
+            // Only an insertion finishing behind its outcome is about to end; anything else could take seconds.
+            let isOutcomeShown = model.phase == .success || model.phase == .originalInserted
+            if session?.stage == .processing, isOutcomeShown { pendingStart = mode }
+            return
         }
+        pendingStart = nil
+        resetTask?.cancel()
+        if model.phase != .idle { model.phase = .idle }
+
+        let configuration = DictationConfiguration(settings: settings)
+        let target = dependencies.frontmostApplication()
+        let pausesMedia = settings.pauseMediaDuringRecording && dependencies.mediaPlayback.isAvailable
+        session = Session(
+            mode: mode,
+            target: target,
+            configuration: configuration,
+            usage: analytics.isEnabled ? UsageSession(
+                mode: mode.usageMode,
+                targetApplication: target?.localizedName,
+                targetBundleIdentifier: target?.bundleIdentifier,
+                configuration: configuration,
+                mediaPauseEnabled: pausesMedia
+            ) : nil
+        )
+        model.sessionInputMode = configuration.inputMode
+        sessionTask = Task { [weak self] in await self?.beginRecording(pausesMedia: pausesMedia) }
+    }
+
+    private func beginRecording(pausesMedia: Bool) async {
+        do {
+            // Fail before the user speaks. The key is read again when the recording is sent.
+            guard try hasAPIKey() else {
+                return failSession(as: .setupRequired, message: "Add your OpenAI API key in Settings")
+            }
+            if pausesMedia {
+                let didPause = await dependencies.mediaPlayback.pauseIfPlaying()
+                try Task.checkCancellation()
+                session?.usage?.mediaWasPaused = didPause
+            }
+            try await recorder.start()
+        } catch {
+            // Whoever cancelled this start has already cleaned up, and a new session may be running.
+            guard !Task.isCancelled else { return }
+            return failSession(as: .recordingFailed, message: error.localizedDescription)
+        }
+        session?.stage = .recording
+        model.listeningStartedAt = Date()
+        model.phase = .listening
+        sounds.playStart(enabled: settings.soundsEnabled)
+        if session?.mode == .pushToTalk, session?.isShortcutHeld == false { finishRecording() }
     }
 
     private func finishRecording() {
-        guard let configuration = inputConfiguration else { return }
-        let destination = targetApplication
-        clearRecordingMode()
-        let result = recorder.stop()
-        Task { await mediaPlayback.resumeIfNeeded() }
-        guard let result else {
-            completeUsage(outcome: .recordingFailed)
-            return
+        guard session?.stage == .recording else { return }
+        guard let recording = recorder.stop() else {
+            return failSession(as: .recordingFailed, message: AudioRecorderError.couldNotStart.localizedDescription)
         }
+        session?.usage?.recordingDuration = recording.duration
         sounds.playStop(enabled: settings.soundsEnabled)
-
-        guard result.isMeaningful else {
-            completeUsage(outcome: .noSpeech, recordingDuration: result.duration)
-            try? FileManager.default.removeItem(at: result.url)
-            showTemporary(.error("No speech detected — canceled"), seconds: 1.5)
-            return
+        guard recording.isMeaningful else {
+            try? FileManager.default.removeItem(at: recording.url)
+            return failSession(as: .noSpeech, message: "No speech detected — canceled", seconds: 1.5)
         }
 
+        session?.stage = .processing
+        resumeMedia()
         model.phase = .transcribing
-        processTask = Task { [weak self] in
-            guard let self else { return }
-            await self.process(result, configuration: configuration, destination: destination)
+        sessionTask = Task { [weak self] in
+            await self?.process(recording)
+            try? FileManager.default.removeItem(at: recording.url)
+            self?.startPendingRecording()
         }
     }
 
-    private func process(
-        _ recording: RecordingResult,
-        configuration: DictationConfiguration,
-        destination: NSRunningApplication?
-    ) async {
-        defer {
-            try? FileManager.default.removeItem(at: recording.url)
-            processTask = nil
-            if let mode = pendingStart {
-                pendingStart = nil
-                startRecording(mode: mode)
-            }
-        }
+    // MARK: - Transcription and insertion
 
-        guard let apiKey = try? keychain.loadAPIKey(), !apiKey.isEmpty else {
-            completeUsage(outcome: .setupRequired, recordingDuration: recording.duration)
-            showTemporary(.error(TranscriptionError.invalidAPIKey.localizedDescription), seconds: 4)
-            targetApplication = nil
-            return
-        }
+    private func process(_ recording: RecordingResult) async {
+        guard let configuration = session?.configuration else { return }
+        let target = session?.target
 
+        let apiKey: String
+        let transcription: TranscriptionResult
         let transcriptionStartedAt = Date()
-        let result: TranscriptionResult
         do {
-            result = try await transcriber.transcribe(
+            guard let key = try dependencies.loadAPIKey(), !key.isEmpty else {
+                return failSession(as: .setupRequired, message: "Add your OpenAI API key in Settings")
+            }
+            apiKey = key
+            transcription = try await dependencies.transcriber.transcribe(
                 audioURL: recording.url,
                 apiKey: apiKey,
                 languageMode: configuration.languageMode,
@@ -337,156 +278,120 @@ final class AppCoordinator {
             try Task.checkCancellation()
         } catch {
             guard !Task.isCancelled else { return }
-            completeUsage(
-                outcome: .transcriptionFailed,
-                recordingDuration: recording.duration,
-                transcriptionDuration: Date().timeIntervalSince(transcriptionStartedAt)
-            )
             Log.app.error("Dictation transcription failed")
-            showTemporary(.error(error.localizedDescription), seconds: 4)
-            targetApplication = nil
-            return
+            session?.usage?.transcriptionDuration = Date().timeIntervalSince(transcriptionStartedAt)
+            return failSession(as: .transcriptionFailed, message: error.localizedDescription)
         }
+        session?.usage?.transcriptionDuration = Date().timeIntervalSince(transcriptionStartedAt)
 
-        let transcriptionDuration = Date().timeIntervalSince(transcriptionStartedAt)
-        let languages = result.languages?.map(\.code) ?? []
-        let historyEntry = history.add(
-            text: result.text,
+        // Saved before anything else can fail, so the text is never lost.
+        let languages = transcription.languages?.map(\.code) ?? []
+        let isPrompt = configuration.inputMode == .promptInput
+        let entry = history.add(
+            text: transcription.text,
             languages: languages,
-            sourceApplication: destination?.localizedName,
-            sourceBundleIdentifier: destination?.bundleIdentifier,
+            sourceApplication: target?.localizedName,
+            sourceBundleIdentifier: target?.bundleIdentifier,
             recordingDuration: recording.duration,
             inputMode: configuration.inputMode,
-            originalTranscription: configuration.inputMode == .promptInput ? result.text : nil
+            originalTranscription: isPrompt ? transcription.text : nil
         )
+        session?.usage?.languages = languages
+        session?.usage?.transcriptionID = entry?.id
 
-        let processed: PromptInputResult
-        do {
-            if configuration.inputMode == .promptInput { model.phase = .polishing }
-            processed = try await promptProcessor.process(
-                result.text, mode: configuration.inputMode, apiKey: apiKey
-            )
-            try Task.checkCancellation()
-        } catch {
-            // Cancellation is never a request to insert the unpolished text.
-            return
-        }
-        if configuration.inputMode == .promptInput, let historyEntry {
+        if isPrompt { model.phase = .polishing }
+        // Cancellation is never a request to insert the unpolished text.
+        guard let processed = try? await promptProcessor.process(
+            transcription.text, mode: configuration.inputMode, apiKey: apiKey
+        ) else { return }
+        if isPrompt, let entry {
             history.completePromptProcessing(
-                id: historyEntry.id, text: processed.text, polishingFailed: processed.polishingFailed
+                id: entry.id, text: processed.text, polishingFailed: processed.polishingFailed
             )
         }
+        session?.usage?.count(processed.text)
+        await insert(processed, into: target)
+    }
 
-        guard let destinationApplication = destination else {
-            completeUsage(
-                outcome: .insertionFailed,
-                recordingDuration: recording.duration,
-                transcriptionDuration: transcriptionDuration,
-                text: processed.text,
-                languages: languages,
-                transcriptionID: historyEntry?.id
-            )
-            showTemporary(.error(TextInsertionError.targetUnavailable.localizedDescription), seconds: 4)
-            return
-        }
-
-        // The processing spinner stays up until the text lands; the outcome appears right then,
-        // while the clipboard restore finishes behind it.
+    private func insert(_ processed: PromptInputResult, into target: NSRunningApplication?) async {
+        // The processing spinner stays up until the text lands. The outcome appears right then, while the
+        // clipboard restore finishes behind it.
         let outcome: AppModel.Phase = processed.polishingFailed ? .originalInserted : .success
-        let outcomeSeconds: TimeInterval = processed.polishingFailed ? 3 : 0.8
-        let insertionStartedAt = Date()
-        var deliveredAt: Date?
+        let displayDuration: TimeInterval = processed.polishingFailed ? 3 : 0.8
+        let startedAt = Date()
+        var deliveredAt = startedAt
         do {
-            try Task.checkCancellation()
-            try await inserter.insert(processed.text, into: destinationApplication) {
+            guard let target else { throw TextInsertionError.targetUnavailable }
+            try await dependencies.inserter.insert(processed.text, into: target) {
                 deliveredAt = Date()
                 model.phase = outcome
             }
             try Task.checkCancellation()
-            completeUsage(
-                outcome: .success,
-                recordingDuration: recording.duration,
-                transcriptionDuration: transcriptionDuration,
-                insertionDuration: Date().timeIntervalSince(insertionStartedAt),
-                text: processed.text,
-                languages: languages,
-                transcriptionID: historyEntry?.id
-            )
-            // Shown since delivery; it stays up for the rest of its time, counted from then.
-            if let deliveredAt {
-                // If something else (such as a hotkey error) replaced the outcome, its own timer owns it.
-                if model.phase == outcome {
-                    scheduleIdle(after: AppModel.remainingDisplayTime(
-                        outcomeSeconds, shownFor: Date().timeIntervalSince(deliveredAt)
-                    ))
-                }
-            } else {
-                showTemporary(outcome, seconds: outcomeSeconds)
-            }
         } catch {
             guard !Task.isCancelled else { return }
-            completeUsage(
-                outcome: .insertionFailed,
-                recordingDuration: recording.duration,
-                transcriptionDuration: transcriptionDuration,
-                insertionDuration: Date().timeIntervalSince(insertionStartedAt),
-                text: processed.text,
-                languages: languages,
-                transcriptionID: historyEntry?.id
-            )
             Log.app.error("Dictation insertion failed: \(error.localizedDescription, privacy: .public)")
-            showTemporary(.error(error.localizedDescription), seconds: 4)
+            session?.usage?.insertionDuration = Date().timeIntervalSince(startedAt)
+            return failSession(as: .insertionFailed, message: error.localizedDescription)
         }
-        targetApplication = nil
+        session?.usage?.insertionDuration = deliveredAt.timeIntervalSince(startedAt)
+        endSession(as: .success, at: deliveredAt)
+        // If something else, such as a hotkey error, replaced the outcome, its own timer owns it.
+        if model.phase == outcome {
+            scheduleIdle(after: AppModel.remainingDisplayTime(
+                displayDuration, shownFor: Date().timeIntervalSince(deliveredAt)
+            ))
+        }
     }
 
-    private func completeUsage(
-        outcome: UsageOutcome,
-        cancellationReason: UsageCancellationReason? = nil,
-        recordingDuration: TimeInterval? = nil,
-        transcriptionDuration: TimeInterval? = nil,
-        insertionDuration: TimeInterval? = nil,
-        text: String? = nil,
-        languages: [String] = [],
-        transcriptionID: UUID? = nil
+    private func startPendingRecording() {
+        guard let mode = pendingStart else { return }
+        pendingStart = nil
+        startRecording(mode: mode)
+    }
+
+    // MARK: - Session end
+
+    private func endSession(
+        as outcome: UsageOutcome, because reason: UsageCancellationReason? = nil, at endedAt: Date = Date()
     ) {
-        guard let session = activeUsageSession else { return }
-        activeUsageSession = nil
-        let endedAt = Date()
-        analytics.record(UsageSessionRecord(
-            id: session.id,
-            startedAt: session.startedAt,
-            endedAt: endedAt,
-            mode: session.mode,
-            outcome: outcome,
-            cancellationReason: cancellationReason,
-            targetApplication: session.targetApplication,
-            targetBundleIdentifier: session.targetBundleIdentifier,
-            recordingDuration: recordingDuration,
-            transcriptionDuration: transcriptionDuration,
-            insertionDuration: insertionDuration,
-            totalDuration: endedAt.timeIntervalSince(session.startedAt),
-            characterCount: text?.count,
-            wordCount: text.map(UsageAnalyticsStore.wordCount),
-            languages: languages,
-            languageMode: session.languageMode,
-            smartCleanupEnabled: session.smartCleanupEnabled,
-            mediaPauseEnabled: session.mediaPauseEnabled,
-            mediaWasPaused: session.mediaWasPaused,
-            transcriptionID: transcriptionID
-        ))
+        if let usage = session?.usage { analytics.record(usage.ended(as: outcome, because: reason, at: endedAt)) }
+        session = nil
     }
 
-    private func clearRecordingMode() {
-        recordingMode = nil
-        inputConfiguration = nil
-        hotkey.escapeCancelsHandsFree = false
-        hotkey.enterFinishesHandsFree = false
-        hotkey.controlTapSwitchesInputMode = false
-        pushToTalkIsHeld = false
-        model.isHandsFreeRecording = false
-        model.listeningStartedAt = nil
+    private func failSession(as outcome: UsageOutcome, message: String, seconds: TimeInterval = 4) {
+        if session?.stage != .processing { resumeMedia() }
+        endSession(as: outcome)
+        showTemporary(.error(message), seconds: seconds)
     }
+
+    /// Ends a session at any stage and undoes everything it has started.
+    private func abandonSession(as outcome: UsageOutcome, because reason: UsageCancellationReason? = nil) {
+        guard session != nil else { return }
+        sessionTask?.cancel()
+        recorder.cancel()
+        resumeMedia()
+        endSession(as: outcome, because: reason)
+    }
+
+    private func sessionDidChange() {
+        let isHandsFree = session?.mode == .handsFree && session?.stage != .processing
+        let isRecording = session?.stage == .recording
+        hotkey.escapeCancelsHandsFree = isHandsFree
+        hotkey.enterFinishesHandsFree = isHandsFree
+        hotkey.controlTapSwitchesInputMode = isHandsFree && isRecording
+        if model.isHandsFreeRecording != isHandsFree { model.isHandsFreeRecording = isHandsFree }
+        if !isRecording, model.listeningStartedAt != nil { model.listeningStartedAt = nil }
+    }
+
+    private func hasAPIKey() throws -> Bool {
+        try dependencies.loadAPIKey()?.isEmpty == false
+    }
+
+    private func resumeMedia() {
+        Task { await dependencies.mediaPlayback.resumeIfNeeded() }
+    }
+
+    // MARK: - Overlay
 
     private func showTemporary(_ phase: AppModel.Phase, seconds: TimeInterval) {
         model.phase = phase

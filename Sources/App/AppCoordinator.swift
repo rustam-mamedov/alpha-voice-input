@@ -124,6 +124,7 @@ final class AppCoordinator {
         pendingStart = nil
         hotkey.stop()
         abandonSession(as: .cancelled, because: .applicationTerminated)
+        dependencies.inserter.finishClipboardRestore()
     }
 
     // MARK: - Shortcuts

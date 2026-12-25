@@ -356,6 +356,8 @@ private final class FakeInserter: TextInserting {
         if holdsReturn { await withCheckedContinuation { heldReturn = $0 } }
     }
 
+    func finishClipboardRestore() {}
+
     func finishReturn() {
         holdsReturn = false
         heldReturn?.resume()

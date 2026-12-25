@@ -98,9 +98,13 @@ enum InsertionStrategy: Equatable {
         "com.brave.browser",
         "company.thebrowser.browser",
         "company.thebrowser.dia",
+        "org.chromium.chromium",
         "org.mozilla.firefox",
+        "org.mozilla.firefoxdeveloperedition",
+        "org.mozilla.nightly",
         "com.vivaldi.vivaldi",
         "com.operasoftware.opera",
+        "com.operasoftware.operagx",
         "com.kagi.kagimacos",
     ]
 }
@@ -110,10 +114,14 @@ protocol TextInserting {
     /// Puts the text at the cursor of `target`. `onDelivered` runs once, as soon as the text is there; the
     /// method returns later, after the clipboard is restored.
     func insert(_ text: String, into target: NSRunningApplication, onDelivered: () -> Void) async throws
+    /// Called when the app quits: blocks until a clipboard still in use has been given back.
+    func finishClipboardRestore()
 }
 
 @MainActor
 final class TextInsertionService: TextInserting {
+    private static var pendingRestore: (due: Date, restore: () -> Void)?
+
     func insert(
         _ text: String,
         into target: NSRunningApplication,
@@ -233,16 +241,31 @@ final class TextInsertionService: TextInserting {
         // Dictated text stays on this Mac: Universal Clipboard would offer it to nearby devices.
         pasteboard.prepareForNewContents(with: .currentHostOnly)
         var ownedChangeCount = pasteboard.changeCount
-        defer {
+        let restore = {
             // Never overwrite a clipboard change made by the user.
             if pasteboard.changeCount == ownedChangeCount { snapshot.restore(to: pasteboard) }
         }
+        defer {
+            pendingRestore = nil
+            restore()
+        }
         guard pasteboard.writeObjects([temporaryItem(text)]) else { throw TextInsertionError.pasteFailed }
         ownedChangeCount = pasteboard.changeCount
+        let delay = restoreDelay / .seconds(1)
+        pendingRestore = (Date().addingTimeInterval(delay), restore)
         try Task.checkCancellation()
         try await performPaste()
         onDelivered()
+        pendingRestore = (Date().addingTimeInterval(delay), restore)
         try await Task.sleep(for: restoreDelay)
+    }
+
+    func finishClipboardRestore() {
+        guard let pending = Self.pendingRestore else { return }
+        Self.pendingRestore = nil
+        // No task gets to run again after the app has agreed to quit.
+        Thread.sleep(until: pending.due)
+        pending.restore()
     }
 
     /// Clipboard managers that follow nspasteboard.org skip items with these markers.

@@ -52,6 +52,26 @@ final class TextInsertionTests: XCTestCase {
         XCTAssertFalse((pasteboard.types ?? []).contains { $0.rawValue.hasPrefix("org.nspasteboard.") })
     }
 
+    func testQuittingDuringAPasteStillReturnsTheClipboard() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("old clipboard", forType: .string)
+        let paste = Task {
+            try await TextInsertionService.withPreservedClipboard(
+                "dictation", pasteboard: pasteboard, restoreDelay: .milliseconds(200), onDelivered: {}
+            ) {}
+        }
+        while pasteboard.string(forType: .string) != "dictation" { await Task.yield() }
+
+        paste.cancel()
+        let quitAt = Date()
+        TextInsertionService().finishClipboardRestore()
+        XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
+        XCTAssertGreaterThan(Date().timeIntervalSince(quitAt), 0.1, "The app needs that time to read the text")
+        _ = await paste.result
+        XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
+    }
+
     func testCancelledInsertionDoesNotTouchTargetOrClipboard() async {
         let task = Task { @MainActor in
             try await TextInsertionService().insert("must not paste", into: NSRunningApplication.current) {

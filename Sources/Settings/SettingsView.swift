@@ -1,11 +1,6 @@
 import AppKit
 import SwiftUI
 
-private enum ShortcutKind: Equatable {
-    case pushToTalk
-    case handsFree
-}
-
 private struct SettingsCard<Content: View>: View {
     let title: String
     let systemImage: String
@@ -284,13 +279,17 @@ struct SettingsView: View {
             Toggle("Dictation cleanup", isOn: $settings.smartCleanup)
                 .disabled(settings.inputMode == .promptInput)
             Toggle("Start & stop sounds", isOn: $settings.soundsEnabled)
-            Toggle("Pause background media while listening", isOn: $settings.pauseMediaDuringRecording)
+            Toggle("Pause background media while listening", isOn: MediaPlaybackController.isSupportedBySystem
+                ? $settings.pauseMediaDuringRecording : .constant(false))
+                .disabled(!MediaPlaybackController.isSupportedBySystem)
             Text(settings.inputMode == .promptInput
                  ? "Prompt input uses its own rewriting step. Dictation cleanup is saved for Dictation mode."
                  : "Cleanup only adjusts punctuation and spacing. It never translates or paraphrases.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
-            Text("Now Playing resumes only when this app paused it.")
+            Text(MediaPlaybackController.isSupportedBySystem
+                 ? "Now Playing resumes only when this app paused it."
+                 : "macOS 15.4 and later do not let apps pause media in other apps.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -359,15 +358,15 @@ struct SettingsView: View {
         SettingsCard(title: "LANGUAGE", systemImage: "character.bubble.fill") {
             Picker("Language", selection: $settings.languageMode) {
                 Text("Auto-detect").tag(LanguageMode.auto)
-                Text("Russian · forced").tag(LanguageMode.russian)
-                Text("English · forced").tag(LanguageMode.english)
+                Text("Russian").tag(LanguageMode.russian)
+                Text("English").tag(LanguageMode.english)
             }
             .labelsHidden()
             .pickerStyle(.segmented)
 
             HStack(spacing: 7) {
-                Image(systemName: settings.languageMode == .auto ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(settings.languageMode == .auto ? .green : .orange)
+                Image(systemName: settings.languageMode == .auto ? "checkmark.circle.fill" : "info.circle.fill")
+                    .foregroundStyle(settings.languageMode == .auto ? .green : .secondary)
                 Text(languageHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -478,8 +477,8 @@ struct SettingsView: View {
     private var languageHint: String {
         switch settings.languageMode {
         case .auto: return "Best for Russian, English, and mixed speech in one sentence."
-        case .russian: return "Russian is forced. Switch back to Auto-detect for mixed speech."
-        case .english: return "English is forced. Switch back to Auto-detect for mixed speech."
+        case .russian: return "OpenAI is told to expect Russian. Use Auto-detect for mixed speech."
+        case .english: return "OpenAI is told to expect English. Use Auto-detect for mixed speech."
         }
     }
 
@@ -528,148 +527,5 @@ struct SettingsView: View {
         } catch {
             keyStatus = error.localizedDescription
         }
-    }
-}
-
-private struct KeyboardShortcutCaptureView: NSViewRepresentable {
-    let activeKind: ShortcutKind?
-    let otherShortcut: HotkeyShortcut
-    let onPreview: (HotkeyShortcut?) -> Void
-    let onCommit: (HotkeyShortcut) -> Void
-    let onCancel: () -> Void
-    let onError: (String) -> Void
-
-    func makeNSView(context: Context) -> ShortcutCaptureNSView {
-        let view = ShortcutCaptureNSView()
-        update(view)
-        return view
-    }
-
-    func updateNSView(_ nsView: ShortcutCaptureNSView, context: Context) {
-        update(nsView)
-        guard nsView.activeKind != activeKind else { return }
-        nsView.activeKind = activeKind
-        nsView.candidateModifiers = []
-        if activeKind != nil {
-            DispatchQueue.main.async { [weak nsView] in
-                nsView?.window?.makeFirstResponder(nsView)
-            }
-        } else if nsView.window?.firstResponder === nsView {
-            nsView.window?.makeFirstResponder(nil)
-        }
-    }
-
-    private func update(_ view: ShortcutCaptureNSView) {
-        view.otherShortcut = otherShortcut
-        view.onPreview = onPreview
-        view.onCommit = onCommit
-        view.onCancel = onCancel
-        view.onError = onError
-    }
-}
-
-private final class ShortcutCaptureNSView: NSView {
-    var activeKind: ShortcutKind?
-    var otherShortcut = HotkeyShortcut.defaultHandsFree
-    var candidateModifiers: ShortcutModifiers = []
-    var onPreview: ((HotkeyShortcut?) -> Void)?
-    var onCommit: ((HotkeyShortcut) -> Void)?
-    var onCancel: (() -> Void)?
-    var onError: ((String) -> Void)?
-
-    override var acceptsFirstResponder: Bool { true }
-
-    override func keyDown(with event: NSEvent) {
-        guard activeKind != nil else {
-            super.keyDown(with: event)
-            return
-        }
-        _ = captureKey(event)
-    }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard activeKind != nil else { return super.performKeyEquivalent(with: event) }
-        return captureKey(event)
-    }
-
-    override func flagsChanged(with event: NSEvent) {
-        guard activeKind != nil else {
-            super.flagsChanged(with: event)
-            return
-        }
-
-        let modifiers = Self.modifiers(from: event.modifierFlags)
-        if !modifiers.isEmpty {
-            if modifiers.count >= candidateModifiers.count {
-                candidateModifiers = modifiers
-            }
-            onPreview?(HotkeyShortcut(modifiers: candidateModifiers))
-        } else if !candidateModifiers.isEmpty {
-            let shortcut = HotkeyShortcut(modifiers: candidateModifiers)
-            candidateModifiers = []
-            validateAndCommit(shortcut)
-        }
-    }
-
-    private func captureKey(_ event: NSEvent) -> Bool {
-        guard !event.isARepeat else { return true }
-        let modifiers = Self.modifiers(from: event.modifierFlags)
-        let keyCode = Int64(event.keyCode)
-
-        if keyCode == 53 && modifiers.isEmpty {
-            onCancel?()
-            return true
-        }
-
-        let shortcut = HotkeyShortcut(
-            modifiers: modifiers,
-            keyCode: keyCode,
-            keyLabel: Self.keyLabel(for: event)
-        )
-        candidateModifiers = []
-        onPreview?(shortcut)
-        validateAndCommit(shortcut)
-        return true
-    }
-
-    private func validateAndCommit(_ shortcut: HotkeyShortcut) {
-        if let message = shortcut.validationMessage {
-            onPreview?(nil)
-            onError?(message)
-            return
-        }
-        if shortcut == otherShortcut {
-            onPreview?(nil)
-            onError?("That combination is already assigned to the other voice mode.")
-            return
-        }
-        onCommit?(shortcut)
-    }
-
-    private static func modifiers(from flags: NSEvent.ModifierFlags) -> ShortcutModifiers {
-        var modifiers: ShortcutModifiers = []
-        if flags.contains(.function) { modifiers.insert(.function) }
-        if flags.contains(.control) { modifiers.insert(.control) }
-        if flags.contains(.option) { modifiers.insert(.option) }
-        if flags.contains(.shift) { modifiers.insert(.shift) }
-        if flags.contains(.command) { modifiers.insert(.command) }
-        return modifiers
-    }
-
-    private static func keyLabel(for event: NSEvent) -> String {
-        let names: [UInt16: String] = [
-            36: "↩", 48: "Tab", 49: "Space", 51: "⌫", 53: "Esc", 71: "Clear",
-            76: "Enter", 117: "⌦", 115: "Home", 119: "End", 116: "Page Up", 121: "Page Down",
-            123: "←", 124: "→", 125: "↓", 126: "↑",
-            122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
-            98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
-            105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18",
-            80: "F19", 90: "F20"
-        ]
-        if let name = names[event.keyCode] { return name }
-        let characters = event.charactersIgnoringModifiers?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .uppercased() ?? ""
-        return characters.isEmpty ? "Key \(event.keyCode)" : characters
     }
 }

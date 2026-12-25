@@ -338,7 +338,7 @@ struct OnboardingView: View {
             }
 
             HStack(spacing: 10) {
-                Label("Music pauses while you speak", systemImage: "pause.circle.fill")
+                Label("Every dictation is saved in History", systemImage: "clock.arrow.circlepath")
                 Spacer()
                 Label("Russian + English can mix", systemImage: "character.bubble.fill")
             }

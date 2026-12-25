@@ -32,20 +32,10 @@ struct DictationConfiguration: Equatable {
     }
 }
 
-enum LanguageMode: String, CaseIterable, Identifiable {
+enum LanguageMode: String {
     case auto
     case russian
     case english
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .auto: return "Auto-detect (recommended)"
-        case .russian: return "Russian (forced)"
-        case .english: return "English (forced)"
-        }
-    }
 
     var languageHint: String? {
         switch self {

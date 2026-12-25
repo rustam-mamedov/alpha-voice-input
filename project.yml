@@ -74,5 +74,8 @@ schemes:
         AlphaVoiceInput: all
         AlphaVoiceInputTests: [test]
     test:
+      # Dates and numbers in the tests must not depend on the Mac that runs them.
+      language: en
+      region: US
       targets:
         - AlphaVoiceInputTests

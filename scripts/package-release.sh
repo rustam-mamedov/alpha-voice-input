@@ -13,6 +13,7 @@ ZIP_NAME="Alpha-Voice-Input-$VERSION-macOS.zip"
 ZIP_PATH="$SHARE_DIR/$ZIP_NAME"
 ZIP_TEMP="$ZIP_PATH.tmp"
 
+rm -rf "$SHARE_DIR/$APP_NAME"
 mkdir -p "$SHARE_DIR"
 /usr/bin/ditto "$SOURCE_APP" "$SHARE_DIR/$APP_NAME"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$SHARE_DIR/$APP_NAME"

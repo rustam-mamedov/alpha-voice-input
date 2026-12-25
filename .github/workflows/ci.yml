@@ -24,46 +24,44 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Install XcodeGen
-        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Show toolchain
         run: |
           xcodebuild -version
-          xcodegen --version
+          xcrun swift-format --version
 
-      - name: Generate project
-        run: xcodegen generate
+      - name: Check formatting
+        run: ./scripts/lint.sh
 
       - name: Run unit tests
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project AlphaVoiceInput.xcodeproj \
-            -scheme AlphaVoiceInput \
-            -configuration Debug \
-            -destination "platform=macOS" \
-            -derivedDataPath build/TestDerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            test
+        run: ./scripts/test.sh
 
-      - name: Build universal release ZIP
+      - name: Compare the Xcode project with project.yml
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          git diff --exit-code -- AlphaVoiceInput.xcodeproj Resources/Info.plist \
+            || echo "::warning::The committed Xcode project differs from project.yml. Run xcodegen generate and commit the result."
+          git checkout -- AlphaVoiceInput.xcodeproj Resources/Info.plist
+
+      - name: Build universal ZIP
         if: github.event_name != 'pull_request'
         run: ./scripts/package-release.sh
 
-      - name: Verify release
+      - name: Verify ZIP
         if: github.event_name != 'pull_request'
         run: |
-          codesign --verify --deep --strict --verbose=2 "dist/Share/Alpha Voice Input.app"
-          lipo -archs "dist/Share/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input"
+          codesign --verify --strict --verbose=2 "dist/Share/Alpha Voice Input.app"
+          lipo "dist/Share/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input" -verify_arch arm64 x86_64
           cd dist/Share
           shasum -a 256 -c ./*.sha256
 
       - name: Upload latest macOS build
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: alpha-voice-input-${{ github.sha }}
           path: |

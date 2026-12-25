@@ -13,26 +13,33 @@ jobs:
     name: Build GitHub Release
     runs-on: macos-latest
     timeout-minutes: 30
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      GH_TOKEN: ${{ github.token }}
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install XcodeGen
-        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Check that the tag matches the app version
+        run: |
+          version="$(sed -nE 's/^ *MARKETING_VERSION: *//p' project.yml)"
+          test "$GITHUB_REF_NAME" = "v$version" \
+            || { echo "::error::Tag $GITHUB_REF_NAME does not match version $version in project.yml"; exit 1; }
+
+      - name: Run unit tests
+        run: ./scripts/test.sh
 
       - name: Build release ZIP
         run: ./scripts/package-release.sh
 
-      - name: Verify tag matches app version
+      - name: Check that the built app has the same version
         run: |
-          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/Share/Alpha Voice Input.app/Contents/Info.plist')"
-          test "$GITHUB_REF_NAME" = "v$APP_VERSION"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/Share/Alpha Voice Input.app/Contents/Info.plist')"
+          test "$GITHUB_REF_NAME" = "v$version"
 
-      - name: Publish private GitHub Release
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
             dist/Share/*.zip \

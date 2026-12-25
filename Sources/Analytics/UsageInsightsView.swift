@@ -184,8 +184,8 @@ struct UsageInsightsView: View {
             )
             UsageMetricCard(
                 title: "Time saved",
-                value: formatMinutes(snapshot.estimatedTypingMinutesSaved),
-                detail: "typing estimate",
+                value: formatMinutes(snapshot.estimatedMinutesSaved),
+                detail: "estimate against typing",
                 systemImage: "clock.badge.checkmark.fill",
                 color: .orange
             )

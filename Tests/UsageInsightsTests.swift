@@ -26,7 +26,18 @@ final class UsageInsightsTests: XCTestCase {
         XCTAssertEqual(snapshot.successfulDictations, 1)
         XCTAssertEqual(snapshot.instrumentedSessions.count, 1)
         XCTAssertEqual(snapshot.successRate, 0)
-        XCTAssertEqual(snapshot.estimatedTypingMinutesSaved, 2)
+        XCTAssertEqual(snapshot.estimatedMinutesSaved, 2)
+    }
+
+    func testTimeSavedLeavesOutTheTimeSpentSpeaking() {
+        let spoken = UsageSessionRecord(
+            startedAt: Date(), mode: .handsFree, outcome: .success, recordingDuration: 30, characterCount: 400
+        )
+        XCTAssertEqual(UsageInsightsSnapshot(sessions: [spoken], interactions: []).estimatedMinutesSaved, 1.5)
+        let slow = UsageSessionRecord(
+            startedAt: Date(), mode: .handsFree, outcome: .success, recordingDuration: 300, characterCount: 400
+        )
+        XCTAssertEqual(UsageInsightsSnapshot(sessions: [slow], interactions: []).estimatedMinutesSaved, 0)
     }
 
     func testProcessingTimeLeavesOutTheRecordingItself() throws {

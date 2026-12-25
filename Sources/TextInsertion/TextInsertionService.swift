@@ -244,6 +244,7 @@ final class TextInsertionService: TextInserting {
         onDelivered()
         try await Task.sleep(for: restoreDelay)
     }
+
     /// Clipboard managers that follow nspasteboard.org skip items with these markers.
     private static func temporaryItem(_ text: String) -> NSPasteboardItem {
         let item = NSPasteboardItem()

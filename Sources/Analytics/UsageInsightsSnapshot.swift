@@ -24,8 +24,12 @@ struct UsageInsightsSnapshot {
     }
     var totalCharacters: Int { sessions.compactMap(\.characterCount).reduce(0, +) }
     var totalWords: Int { sessions.compactMap(\.wordCount).reduce(0, +) }
-    /// Typing the same text at 200 characters a minute. A rough scale, not a measurement.
-    var estimatedTypingMinutesSaved: Double { Double(totalCharacters) / 200.0 }
+    /// Typing the same text at 200 characters a minute, minus the time spent speaking. A rough scale,
+    /// not a measurement.
+    var estimatedMinutesSaved: Double {
+        let recorded = sessions.filter { $0.characterCount != nil }.compactMap(\.recordingDuration).reduce(0, +)
+        return max(0, Double(totalCharacters) / 200 - recorded / 60)
+    }
     var medianRecordingDuration: TimeInterval? { Self.median(sessions.compactMap(\.recordingDuration)) }
     /// Median time a successful dictation keeps the user waiting: everything from the shortcut to the
     /// inserted text except the recording itself.
@@ -189,7 +193,7 @@ extension UsageInsightsSnapshot {
             - Tracked attempts: \(instrumentedSessions.count)
             - Success rate: \(successRate)
             - Words dictated: \(totalWords)
-            - Estimated typing time saved: \(Int(estimatedTypingMinutesSaved.rounded())) min (at 200 characters a minute)
+            - Estimated time saved: \(Int(estimatedMinutesSaved.rounded())) min (typing at 200 characters a minute, minus speaking)
             - Median wait outside recording: \(processingTime)
 
             ## Top destination apps

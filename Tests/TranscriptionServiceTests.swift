@@ -66,6 +66,11 @@ final class TranscriptionServiceTests: XCTestCase {
         XCTAssertEqual(attempts, 3)
     }
 
+    func testLongRecordingsGetMoreTimeToBeProcessed() {
+        XCTAssertEqual(TranscriptionService.silenceTimeout(audioSize: 0), 60)
+        XCTAssertEqual(TranscriptionService.silenceTimeout(audioSize: TranscriptionService.maxFileSize), 180)
+    }
+
     func testRetriesEndWithTheLastFailure() async {
         var attempts = 0
         let service = service { _ in

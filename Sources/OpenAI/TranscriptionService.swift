@@ -15,12 +15,12 @@ final class TranscriptionService: Sendable {
     private let keyTestSession: URLSession
     private let retryDelays: [Duration]
 
-    init(session: URLSession? = nil, retryDelays: [Duration] = [.milliseconds(500), .milliseconds(1_500)]) {
-        // A recording exists only until it is transcribed, so a short network outage is worth waiting for.
-        self.session = session ?? Self.makeSession(requestTimeout: 60, totalTimeout: 90, waitsForConnectivity: true)
-        keyTestSession =
-            session
-            ?? Self.makeSession(requestTimeout: 20, totalTimeout: 20, waitsForConnectivity: false)
+    /// A recording exists only until it is transcribed, so a short network outage is worth waiting for.
+    init(session: URLSession? = nil, retryDelays: [Duration] = [.milliseconds(500), .milliseconds(1_500), .seconds(5)])
+    {
+        // A slow uplink may need minutes for a long recording. `silenceTimeout` ends a stalled request much sooner.
+        self.session = session ?? Self.makeSession(totalTimeout: 600)
+        keyTestSession = session ?? Self.makeSession(totalTimeout: 20)
         self.retryDelays = retryDelays
     }
 
@@ -38,6 +38,7 @@ final class TranscriptionService: Sendable {
         )
         var request = URLRequest(url: Self.endpoint)
         request.httpMethod = "POST"
+        request.timeoutInterval = Self.silenceTimeout(audioSize: audio.count)
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.body
@@ -109,13 +110,15 @@ final class TranscriptionService: Sendable {
         }
     }
 
-    private static func makeSession(
-        requestTimeout: TimeInterval, totalTimeout: TimeInterval, waitsForConnectivity: Bool
-    ) -> URLSession {
+    /// How long the connection may stay silent. The server says nothing while it transcribes, and that takes
+    /// longer for a long recording: one minute at least, three for the largest file.
+    static func silenceTimeout(audioSize: Int) -> TimeInterval {
+        60 + 120 * Double(audioSize) / Double(maxFileSize)
+    }
+
+    private static func makeSession(totalTimeout: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = requestTimeout
         configuration.timeoutIntervalForResource = totalTimeout
-        configuration.waitsForConnectivity = waitsForConnectivity
         return URLSession(configuration: configuration)
     }
 }

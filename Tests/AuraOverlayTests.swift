@@ -39,7 +39,7 @@ final class AuraOverlayTests: XCTestCase {
         let aura = presentation(.listening, mode: .dictation, handsFree: true)
         XCTAssertEqual(aura.tone, .dictation)
         XCTAssertEqual(aura.title, "Dictation")
-        XCTAssertEqual(aura.subtitle, "Typed exactly as you say it")
+        XCTAssertEqual(aura.subtitle, "Typed as you say it")
         XCTAssertEqual(aura.glyph, .voice)
         XCTAssertEqual(aura.accessory, .modeToggle)
         XCTAssertEqual(aura.hints.map(\.key), ["⏎", "esc", "⌃"])

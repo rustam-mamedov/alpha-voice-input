@@ -77,7 +77,7 @@ struct AuraPresentation: Equatable {
         case .idle, .listening:
             tone = sessionTone
             title = mode.title
-            subtitle = isPrompt ? "AI polishes it into a clear prompt" : "Typed exactly as you say it"
+            subtitle = isPrompt ? "AI polishes it into a clear prompt" : "Typed as you say it"
             glyph = .voice
             showsLiveTimer = true
             // The hidden idle overlay must never keep the animation clock running.

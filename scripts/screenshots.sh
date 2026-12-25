@@ -25,15 +25,15 @@ for name in history usage-insights settings onboarding-4; do
   done
 done
 
-# The overlay has a soft glow, so each theme gets its own copy on GitHub's page colour.
+# The overlay has a soft glow, so each theme gets its own copy on GitHub's page color.
 overlay() {
-  local theme="$1" colour="$2" flat="$FRAMES/overlay-$1"
+  local theme="$1" color="$2" flat="$FRAMES/overlay-$1"
   mkdir "$flat"
   ffmpeg -loglevel error -framerate 20 -i "$FRAMES/overlay-%03d.png" \
-    -f lavfi -i "color=c=0x${colour}:s=960x408:r=20" \
+    -f lavfi -i "color=c=0x${color}:s=960x408:r=20" \
     -filter_complex "[1][0]overlay=shortest=1:format=gbrp,crop=960:350:0:20,format=rgb24" \
     "$flat/%03d.png"
-  # Key frames only: smaller deltas leave coloured blocks in the glow.
+  # Key frames only: smaller deltas leave colored blocks in the glow.
   img2webp -loop 0 -kmin 0 -kmax 1 -lossy -q 50 -m 6 -d 50 "$flat"/*.png -o "$IMAGES/overlay-$theme.webp" >/dev/null
 }
 overlay light ffffff & light=$!

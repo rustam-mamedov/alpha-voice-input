@@ -89,6 +89,7 @@ final class AppCoordinator {
         hotkey.onHandsFreeToggle = { [weak self] in self?.handleHandsFreeToggle() }
         hotkey.onHandsFreeFinish = { [weak self] in self?.finishHandsFree(orCancelBecause: .enterDuringStartup) }
         hotkey.onHandsFreeCancel = { [weak self] in self?.cancelHandsFree(because: .escape) }
+        hotkey.onAccidentalStart = { [weak self] in self?.withdrawAccidentalStart(of: $0) }
         hotkey.onInputModeToggle = { [weak self] in self?.toggleRecordingInputMode() }
         hotkey.onAvailabilityChanged = { [weak self] available in self?.model.hotkeyAvailable = available }
         settings.$pushToTalkShortcut
@@ -165,6 +166,16 @@ final class AppCoordinator {
         )
         showTemporary(.canceled, seconds: AppModel.canceledDisplayDuration)
         Log.audio.info("Hands-free recording cancelled (\(reason.rawValue, privacy: .public))")
+    }
+
+    /// Nothing is said about it on screen or in the statistics: the user never meant to dictate.
+    private func withdrawAccidentalStart(of kind: ShortcutKind) {
+        let mode: RecordingMode = kind == .pushToTalk ? .pushToTalk : .handsFree
+        if pendingStart == mode { pendingStart = nil }
+        guard session?.mode == mode, session?.stage != .processing else { return }
+        session?.usage = nil
+        abandonSession(as: .cancelled)
+        model.phase = .idle
     }
 
     private func toggleRecordingInputMode() {

@@ -79,6 +79,33 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertNil(app.model.listeningStartedAt)
     }
 
+    func testWindowTilingShortcutLeavesNoTrace() async throws {
+        app.holdHandsFree()
+        try await app.wait(for: .listening)
+        app.pressRightArrow()
+        try await app.wait(for: .idle)
+        app.releaseHandsFree()
+        await app.settle()
+
+        XCTAssertTrue(app.recorder.wasCancelled)
+        XCTAssertFalse(app.model.isHandsFreeRecording)
+        XCTAssertEqual(app.requestCount, 0)
+        XCTAssertTrue(app.analytics.sessions.isEmpty)
+
+        app.press(.handsFree)
+        try await app.wait(for: .listening)
+    }
+
+    func testAnotherAppsShortcutDoesNotEndARunningRecording() async throws {
+        app.press(.handsFree)
+        try await app.wait(for: .listening)
+        app.holdPushToTalk()
+        app.pressRightArrow()
+        app.releasePushToTalk()
+        await app.settle()
+        XCTAssertEqual(app.model.phase, .listening)
+    }
+
     func testControlTapPolishesTheCurrentRecordingOnly() async throws {
         app.press(.handsFree)
         try await app.wait(for: .listening)
@@ -245,12 +272,15 @@ private final class TestApp {
 
     func holdPushToTalk() { send(.flagsChanged, 56, [.maskSecondaryFn, .maskShift]) }
     func releasePushToTalk() { send(.flagsChanged, 56, []) }
+    func holdHandsFree() { send(.flagsChanged, 59, [.maskSecondaryFn, .maskControl]) }
+    func releaseHandsFree() { send(.flagsChanged, 59, []) }
+    func pressRightArrow() { send(.keyDown, 124, .maskSecondaryFn) }
 
     func press(_ key: Key) {
         switch key {
         case .handsFree:
-            send(.flagsChanged, 59, [.maskSecondaryFn, .maskControl])
-            send(.flagsChanged, 59, [])
+            holdHandsFree()
+            releaseHandsFree()
         case .control:
             send(.flagsChanged, 59, .maskControl)
             send(.flagsChanged, 59, [])

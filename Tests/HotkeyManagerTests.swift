@@ -310,7 +310,7 @@ final class HotkeyManagerTests: XCTestCase {
         var cancellations = 0
         manager.onHandsFreeCancel = { cancellations += 1 }
         route(manager, .keyDown, 53, [], 0)
-        route(manager, .keyDown, 53, [], 0.1)
+        route(manager, .keyDown, 53, [], 0.1, isRepeat: true)
         route(manager, .tapDisabledByTimeout, 0, [], 0.2)
         route(manager, .keyDown, 53, [], 0.3)
         await flushCallbacks()
@@ -325,21 +325,59 @@ final class HotkeyManagerTests: XCTestCase {
             manager.onKeyDown = { events.append("down") }
             manager.onKeyUp = { events.append("up") }
             XCTAssertFalse(route(manager, .keyDown, 49, .maskAlternate, 0))
-            XCTAssertFalse(route(manager, .keyDown, 49, .maskAlternate, 0.1), "Repeats are swallowed too")
-            if modifierFirst { route(manager, .flagsChanged, 58, [], 0.2) }
-            route(manager, .keyUp, 49, [], 0.3)
+            XCTAssertFalse(route(manager, .keyDown, 49, .maskAlternate, 0.1, isRepeat: true))
+            if modifierFirst {
+                route(manager, .flagsChanged, 58, [], 0.2)
+                XCTAssertFalse(route(manager, .keyDown, 49, [], 0.25, isRepeat: true), "It would type spaces")
+            }
+            XCTAssertFalse(route(manager, .keyUp, 49, [], 0.3))
             await flushCallbacks()
             XCTAssertEqual(events, ["down", "up"])
+            XCTAssertTrue(route(manager, .keyDown, 49, [], 1), "A plain space is not ours")
+        }
+    }
+
+    func testHeldEnterNeverReachesTheAppAfterItFinishedTheRecording() async {
+        let manager = HotkeyManager()
+        manager.enterFinishesHandsFree = true
+        manager.onHandsFreeFinish = { manager.enterFinishesHandsFree = false }
+        XCTAssertFalse(route(manager, .keyDown, 36, [], 0))
+        await flushCallbacks()
+        XCTAssertFalse(route(manager, .keyDown, 36, [], 0.5, isRepeat: true))
+        XCTAssertFalse(route(manager, .keyUp, 36, [], 0.6))
+        XCTAssertTrue(route(manager, .keyDown, 36, [], 1))
+    }
+
+    func testKeyJoiningTheDefaultShortcutsReportsAnAccidentalStart() async {
+        let rightArrow: Int64 = 124
+        let cases: [(modifier: Int64, flags: CGEventFlags, delay: TimeInterval, expected: [ShortcutKind])] = [
+            (59, [.maskSecondaryFn, .maskControl], 0.2, [.handsFree]),
+            (59, [.maskSecondaryFn, .maskControl], 3, [.handsFree]),
+            (56, [.maskSecondaryFn, .maskShift], 0.2, [.pushToTalk]),
+            (56, [.maskSecondaryFn, .maskShift], 3, []),
+        ]
+        for (modifier, flags, delay, expected) in cases {
+            let manager = HotkeyManager()
+            var accidents: [ShortcutKind] = []
+            manager.onAccidentalStart = { accidents.append($0) }
+            route(manager, .flagsChanged, modifier, flags, 1)
+            XCTAssertTrue(route(manager, .keyDown, rightArrow, flags, 1 + delay), "The other shortcut still works")
+            route(manager, .flagsChanged, modifier, [], 5)
+            route(manager, .keyDown, rightArrow, [], 6)
+            await flushCallbacks()
+            XCTAssertEqual(accidents, expected)
         }
     }
 
     @discardableResult
     private func route(
-        _ manager: HotkeyManager, _ type: CGEventType, _ key: Int64, _ flags: CGEventFlags, _ time: TimeInterval
+        _ manager: HotkeyManager, _ type: CGEventType, _ key: Int64, _ flags: CGEventFlags, _ time: TimeInterval,
+        isRepeat: Bool = false
     ) -> Bool {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: type != .keyUp)!
         event.flags = flags
         event.timestamp = UInt64(time * 1_000_000_000)
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: isRepeat ? 1 : 0)
         return !manager.handle(type: type, event: event)
     }
 

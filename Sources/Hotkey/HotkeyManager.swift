@@ -11,6 +11,8 @@ final class HotkeyManager {
     var onHandsFreeToggle: (() -> Void)?
     var onHandsFreeFinish: (() -> Void)?
     var onHandsFreeCancel: (() -> Void)?
+    /// A modifier-only shortcut turned out to be the first part of another one, such as Fn-Control-Arrow.
+    var onAccidentalStart: ((ShortcutKind) -> Void)?
     var onInputModeToggle: (() -> Void)?
     var onAvailabilityChanged: ((Bool) -> Void)?
 
@@ -45,15 +47,18 @@ final class HotkeyManager {
         }
     }
 
+    private static let accidentalPushToTalkLimit: TimeInterval = 1
+
     private let isShortcutHeld: @MainActor (HotkeyShortcut) -> Bool
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     /// The tap holds its own reference, so a callback can never reach a released manager.
     private var tapReference: Unmanaged<HotkeyManager>?
     private var pushToTalkPressed = false
+    private var pushToTalkPressedAt: TimeInterval = 0
     private var handsFreePressed = false
-    private var cancellingEscapePressed = false
-    private var finishingEnterPressed = false
+    /// Keys whose press was ours. Their repeats and their release must not reach other apps either.
+    private var swallowedKeys = Set<Int64>()
     private var controlTap = ControlTapGesture()
     private var controlTapGeneration: UInt = 0
 
@@ -112,7 +117,8 @@ final class HotkeyManager {
         eventTap = nil
         releasePushToTalk()
         handsFreePressed = false
-        forgetHeldKeys()
+        swallowedKeys = []
+        forgetControlTap()
         tapReference?.release()
         tapReference = nil
     }
@@ -130,13 +136,18 @@ final class HotkeyManager {
         recognizeControlTap(type: type, keyCode: keyCode, event: event)
         guard !isSuspended else { return false }
 
+        let time = Double(event.timestamp) / 1_000_000_000
         switch type {
         case .flagsChanged:
-            handleModifierOnlyShortcuts(flags: event.flags)
+            handleModifierOnlyShortcuts(flags: event.flags, time: time)
             releaseKeyedShortcutsIfModifiersChanged(flags: event.flags)
             return false
         case .keyDown:
-            return handleKeyDown(keyCode, flags: event.flags)
+            // The first press decides whose key it is, and that holds until the key is released.
+            if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return swallowedKeys.contains(keyCode) }
+            let isOurs = handleKeyDown(keyCode, flags: event.flags, time: time)
+            if isOurs { swallowedKeys.insert(keyCode) } else { swallowedKeys.remove(keyCode) }
+            return isOurs
         case .keyUp:
             return handleKeyUp(keyCode)
         default:
@@ -144,52 +155,50 @@ final class HotkeyManager {
         }
     }
 
-    private func handleKeyDown(_ keyCode: Int64, flags: CGEventFlags) -> Bool {
-        // A held key repeats; only its first press acts, but every repeat stays ours.
+    private func handleKeyDown(_ keyCode: Int64, flags: CGEventFlags, time: TimeInterval) -> Bool {
         if keyCode == KeyCode.escape, escapeCancelsHandsFree {
-            if !cancellingEscapePressed { runLater { $0.onHandsFreeCancel?() } }
-            cancellingEscapePressed = true
+            runLater { $0.onHandsFreeCancel?() }
             return true
         }
         if KeyCode.enterKeys.contains(keyCode), enterFinishesHandsFree {
-            if !finishingEnterPressed { runLater { $0.onHandsFreeFinish?() } }
-            finishingEnterPressed = true
+            runLater { $0.onHandsFreeFinish?() }
             return true
         }
         if pushToTalkShortcut.matches(flags: flags, keyCode: keyCode) {
-            pressPushToTalk()
+            pressPushToTalk(at: time)
             return true
         }
         if handsFreeShortcut.matches(flags: flags, keyCode: keyCode) {
             pressHandsFree()
             return true
         }
+        reportAccidentalStart(at: time)
         return false
     }
 
     private func handleKeyUp(_ keyCode: Int64) -> Bool {
-        if keyCode == KeyCode.escape, cancellingEscapePressed {
-            cancellingEscapePressed = false
-            return true
-        }
-        if KeyCode.enterKeys.contains(keyCode), finishingEnterPressed {
-            finishingEnterPressed = false
-            return true
-        }
-        if pushToTalkShortcut.keyCode == keyCode, pushToTalkPressed {
-            releasePushToTalk()
-            return true
-        }
-        if handsFreeShortcut.keyCode == keyCode, handsFreePressed {
-            handsFreePressed = false
-            return true
-        }
-        return false
+        if pushToTalkShortcut.keyCode == keyCode { releasePushToTalk() }
+        if handsFreeShortcut.keyCode == keyCode { handsFreePressed = false }
+        return swallowedKeys.remove(keyCode) != nil
     }
 
-    private func handleModifierOnlyShortcuts(flags: CGEventFlags) {
+    /// Another key has joined the held modifiers, so the user meant a different shortcut.
+    private func reportAccidentalStart(at time: TimeInterval) {
+        // Later than this the user is dictating, and a stray key must not throw the recording away.
+        if pushToTalkShortcut.isModifierOnly, pushToTalkPressed,
+            time - pushToTalkPressedAt < Self.accidentalPushToTalkLimit
+        {
+            runLater { $0.onAccidentalStart?(.pushToTalk) }
+        }
+        // Hands-free modifiers are normally tapped, so a key pressed while they are down is never dictation.
+        if handsFreeShortcut.isModifierOnly, handsFreePressed {
+            runLater { $0.onAccidentalStart?(.handsFree) }
+        }
+    }
+
+    private func handleModifierOnlyShortcuts(flags: CGEventFlags, time: TimeInterval) {
         if pushToTalkShortcut.isModifierOnly {
-            if pushToTalkShortcut.matches(flags: flags) { pressPushToTalk() } else { releasePushToTalk() }
+            if pushToTalkShortcut.matches(flags: flags) { pressPushToTalk(at: time) } else { releasePushToTalk() }
         }
         if handsFreeShortcut.isModifierOnly {
             if handsFreeShortcut.matches(flags: flags) { pressHandsFree() } else { handsFreePressed = false }
@@ -206,9 +215,10 @@ final class HotkeyManager {
         }
     }
 
-    private func pressPushToTalk() {
+    private func pressPushToTalk(at time: TimeInterval) {
         guard !pushToTalkPressed else { return }
         pushToTalkPressed = true
+        pushToTalkPressedAt = time
         runLater { $0.onKeyDown?() }
     }
 
@@ -245,15 +255,13 @@ final class HotkeyManager {
     /// Events are lost while a tap is disabled. A missed key-up would leave the microphone on.
     private func recoverDisabledTap() {
         if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
-        forgetHeldKeys()
+        forgetControlTap()
         if !isShortcutHeld(pushToTalkShortcut) { releasePushToTalk() }
         if !isShortcutHeld(handsFreeShortcut) { handsFreePressed = false }
         Log.hotkey.warning("Event tap was disabled and has been re-enabled")
     }
 
-    private func forgetHeldKeys() {
-        cancellingEscapePressed = false
-        finishingEnterPressed = false
+    private func forgetControlTap() {
         invalidateControlTap()
         controlTap = ControlTapGesture()
     }

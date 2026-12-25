@@ -15,6 +15,89 @@ final class StorageTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    func testTranscriptionHistoryPersistsEditsAndDeletes() throws {
+        let fileURL = directory.appendingPathComponent("transcriptions.json")
+
+        let store = TranscriptionHistoryStore(fileURL: fileURL)
+        let first = try XCTUnwrap(store.add(
+            text: "Обнови README",
+            languages: ["ru", "en", "ru"],
+            sourceApplication: "iTerm2",
+            recordingDuration: 4.2
+        ))
+        let second = try XCTUnwrap(store.add(text: "Second message"))
+
+        XCTAssertEqual(store.entries.map(\.id), [second.id, first.id])
+        XCTAssertEqual(store.entries.last?.languages, ["en", "ru"])
+
+        store.update(id: first.id, text: "Обнови README и CHANGELOG")
+        let reloaded = TranscriptionHistoryStore(fileURL: fileURL)
+        XCTAssertEqual(reloaded.entries.first?.id, second.id)
+        XCTAssertEqual(reloaded.entries.last?.text, "Обнови README и CHANGELOG")
+        XCTAssertNotNil(reloaded.entries.last?.updatedAt)
+
+        reloaded.delete(id: second.id)
+        XCTAssertEqual(reloaded.entries.map(\.id), [first.id])
+    }
+
+    func testUsageAnalyticsPersistsWithoutDictatedText() throws {
+        let fileURL = directory.appendingPathComponent("usage-analytics.json")
+
+        let historyEntry = TranscriptionEntry(
+            text: "PRIVATE DICTATED CONTENT MUST NEVER BE EXPORTED",
+            languages: ["en"],
+            sourceApplication: "Terminal",
+            sourceBundleIdentifier: "com.apple.Terminal",
+            recordingDuration: 4.5
+        )
+        let store = UsageAnalyticsStore(fileURL: fileURL)
+        store.backfill(from: [historyEntry])
+        store.backfill(from: [historyEntry])
+        store.recordInteraction(.historyOpened)
+
+        XCTAssertEqual(store.sessions.count, 1)
+        XCTAssertEqual(store.sessions.first?.characterCount, historyEntry.text.count)
+        XCTAssertEqual(store.sessions.first?.wordCount, 7)
+
+        let export = String(decoding: try store.exportData(), as: UTF8.self)
+        XCTAssertFalse(export.contains(historyEntry.text))
+        XCTAssertFalse(export.contains("sk-test-secret-key"))
+        XCTAssertTrue(export.contains("com.apple.Terminal"))
+
+        let reloaded = UsageAnalyticsStore(fileURL: fileURL)
+        XCTAssertEqual(reloaded.sessions.map(\.id), store.sessions.map(\.id))
+        XCTAssertEqual(reloaded.sessions.map(\.outcome), store.sessions.map(\.outcome))
+        XCTAssertEqual(reloaded.sessions.map(\.characterCount), store.sessions.map(\.characterCount))
+        XCTAssertEqual(reloaded.interactions.map(\.id), store.interactions.map(\.id))
+        XCTAssertEqual(reloaded.interactions.map(\.kind), store.interactions.map(\.kind))
+    }
+
+    func testUsageAnalyticsRespectsOptOutAndClearDoesNotBackfillAgain() throws {
+        let fileURL = directory.appendingPathComponent("usage-analytics.json")
+
+        var enabled = false
+        let store = UsageAnalyticsStore(fileURL: fileURL, isEnabled: { enabled })
+        let session = UsageSessionRecord(
+            startedAt: Date(),
+            mode: .pushToTalk,
+            outcome: .success,
+            characterCount: 20,
+            wordCount: 4
+        )
+        store.record(session)
+        store.recordInteraction(.settingsOpened)
+        XCTAssertTrue(store.sessions.isEmpty)
+        XCTAssertTrue(store.interactions.isEmpty)
+
+        enabled = true
+        let historyEntry = TranscriptionEntry(text: "Backfill once")
+        store.backfill(from: [historyEntry])
+        XCTAssertEqual(store.sessions.count, 1)
+        store.deleteAll()
+        store.backfill(from: [historyEntry])
+        XCTAssertTrue(store.sessions.isEmpty)
+    }
+
     func testDamagedHistoryIsSetAsideInsteadOfOverwritten() throws {
         let url = directory.appendingPathComponent("transcriptions.json")
         let damaged = Data(#"[{"id":"broken"#.utf8)

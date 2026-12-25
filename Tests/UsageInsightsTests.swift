@@ -2,6 +2,32 @@ import XCTest
 @testable import AlphaVoiceInput
 
 final class UsageInsightsTests: XCTestCase {
+    func testUsageSnapshotSeparatesHistoricalBackfillFromSuccessRate() {
+        let now = Date()
+        let historical = UsageSessionRecord(
+            startedAt: now,
+            mode: .unknown,
+            outcome: .success,
+            characterCount: 400,
+            wordCount: 70,
+            isBackfilled: true
+        )
+        let trackedFailure = UsageSessionRecord(
+            startedAt: now,
+            mode: .handsFree,
+            outcome: .insertionFailed
+        )
+        let snapshot = UsageInsightsSnapshot(
+            sessions: [historical, trackedFailure],
+            interactions: []
+        )
+
+        XCTAssertEqual(snapshot.successfulDictations, 1)
+        XCTAssertEqual(snapshot.instrumentedSessions.count, 1)
+        XCTAssertEqual(snapshot.successRate, 0)
+        XCTAssertEqual(snapshot.estimatedTypingMinutesSaved, 2)
+    }
+
     func testProcessingTimeLeavesOutTheRecordingItself() throws {
         let snapshot = snapshot([
             session(recording: 60, total: 62),

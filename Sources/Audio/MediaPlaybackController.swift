@@ -161,6 +161,8 @@ final class MediaPlaybackController {
     private let commandSender: (Command) -> Bool
     private let processIsRunning: (Int32) -> Bool
     private var pausedSession: MediaPlaybackState?
+    /// Changes with every request, so one waiting for a player's reply can tell it was overtaken.
+    private var latestRequest = 0
     var pausedByVoiceInput: Bool { pausedSession != nil }
 
     convenience init() {
@@ -185,10 +187,15 @@ final class MediaPlaybackController {
         self.processIsRunning = processIsRunning
     }
 
+    /// Returns whether media is paused for this recording.
     @discardableResult
     func pauseIfPlaying() async -> Bool {
-        guard pausedSession == nil,
-              let state = await playbackState(),
+        latestRequest += 1
+        let request = latestRequest
+        // Still paused by the previous recording, whose resume this request has just withdrawn.
+        if pausedSession != nil { return true }
+        guard let state = await playbackState(),
+              request == latestRequest,
               state.isPlaying,
               state.hasPlayableContent,
               processIsRunning(state.pid) else {
@@ -204,14 +211,18 @@ final class MediaPlaybackController {
     }
 
     func resumeIfNeeded() async {
+        latestRequest += 1
+        let request = latestRequest
         guard let session = pausedSession else { return }
-        defer { pausedSession = nil }
+        let current = await playbackState()
+        guard request == latestRequest else { return }
+        pausedSession = nil
 
         guard processIsRunning(session.pid) else {
             Log.media.info("Skipping media resume because the original player exited")
             return
         }
-        guard let current = await playbackState(),
+        guard let current,
               current.pid == session.pid,
               current.bundleIdentifier == session.bundleIdentifier,
               current.hasPlayableContent else {

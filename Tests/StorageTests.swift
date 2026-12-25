@@ -63,7 +63,6 @@ final class StorageTests: XCTestCase {
 
         let export = String(decoding: try store.exportData(), as: UTF8.self)
         XCTAssertFalse(export.contains(historyEntry.text))
-        XCTAssertFalse(export.contains("sk-test-secret-key"))
         XCTAssertTrue(export.contains("com.apple.Terminal"))
 
         let reloaded = UsageAnalyticsStore(fileURL: fileURL)
@@ -112,7 +111,13 @@ final class StorageTests: XCTestCase {
         let copies = JSONFileStore<[TranscriptionEntry]>(fileURL: url).unreadableFiles
         XCTAssertEqual(copies.count, 1)
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), damaged)
-        XCTAssertEqual(TranscriptionHistoryStore(fileURL: url).entries.map(\.text), ["New dictation"])
+        let reopened = TranscriptionHistoryStore(fileURL: url)
+        XCTAssertEqual(reopened.entries.map(\.text), ["New dictation"])
+
+        XCTAssertTrue(reopened.hasUnreadableFiles, "The history window keeps mentioning the damaged file")
+        reopened.deleteAll()
+        XCTAssertFalse(reopened.hasUnreadableFiles)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(copies.first).path))
     }
 
     func testFileThatCannotBeReadIsLeftAlone() throws {

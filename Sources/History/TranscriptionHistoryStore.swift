@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -46,6 +47,8 @@ struct TranscriptionEntry: Codable, Identifiable, Equatable {
 @MainActor
 final class TranscriptionHistoryStore: ObservableObject {
     @Published private(set) var entries: [TranscriptionEntry]
+    /// A damaged history file was set aside and is still on disk.
+    @Published private(set) var hasUnreadableFiles: Bool
 
     private let file: JSONFileStore<[TranscriptionEntry]>
 
@@ -56,6 +59,7 @@ final class TranscriptionHistoryStore: ObservableObject {
         }
         file = JSONFileStore(fileURL: url)
         entries = (file.load() ?? []).sorted { $0.createdAt > $1.createdAt }
+        hasUnreadableFiles = !file.unreadableFiles.isEmpty
     }
 
     @discardableResult
@@ -116,7 +120,12 @@ final class TranscriptionHistoryStore: ObservableObject {
     func deleteAll() {
         entries.removeAll()
         file.removeUnreadableFiles()
+        hasUnreadableFiles = false
         persist()
+    }
+
+    func showUnreadableFilesInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting(file.unreadableFiles)
     }
 
     private func persist() {

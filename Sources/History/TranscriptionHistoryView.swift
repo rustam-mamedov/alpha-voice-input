@@ -167,6 +167,20 @@ struct TranscriptionHistoryView: View {
                 .id(session.token)
             }
 
+            if store.hasUnreadableFiles {
+                Divider()
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Some history could not be read. The file was kept.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                    Button("Show in Finder") { store.showUnreadableFilesInFinder() }
+                        .buttonStyle(.link)
+                }
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+            }
+
             Divider()
             HStack {
                 Text("\(filteredEntries.count) shown")
@@ -176,8 +190,8 @@ struct TranscriptionHistoryView: View {
                 Button("Clear All…") { confirmDeleteAll = true }
                     .buttonStyle(.plain)
                     .font(.caption)
-                    .foregroundStyle(store.entries.isEmpty ? Color.secondary : Color.red)
-                    .disabled(store.entries.isEmpty)
+                    .foregroundStyle(canClear ? Color.red : Color.secondary)
+                    .disabled(!canClear)
             }
             .padding(.horizontal, 13)
             .frame(height: 38)
@@ -289,6 +303,8 @@ struct TranscriptionHistoryView: View {
         let count = store.entries.count
         return count == 1 ? "1 saved transcription" : "\(count) saved transcriptions"
     }
+
+    private var canClear: Bool { !store.entries.isEmpty || store.hasUnreadableFiles }
 
     private var hasUnsavedChanges: Bool {
         guard let entry = selectedEntry else { return false }

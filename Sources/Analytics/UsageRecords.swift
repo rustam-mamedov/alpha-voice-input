@@ -40,6 +40,7 @@ enum UsageCancellationReason: String, Codable, Sendable {
     case escape
     case shortcutToggle
     case enterDuringStartup
+    /// No longer recorded. Kept so that files written by earlier versions can still be read.
     case startupCancelled
     case applicationTerminated
 }

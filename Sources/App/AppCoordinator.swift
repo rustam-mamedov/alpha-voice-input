@@ -75,7 +75,7 @@ final class AppCoordinator {
         hotkey.onHandsFreeCancel = { [weak self] in self?.cancelHandsFreeRecording() }
         hotkey.onInputModeToggle = { [weak self] in self?.toggleRecordingInputMode() }
         hotkey.onAvailabilityChanged = { [weak self] available in
-            Task { @MainActor in self?.model.hotkeyAvailable = available }
+            self?.model.hotkeyAvailable = available
         }
         settings.$pushToTalkShortcut
             .combineLatest(settings.$handsFreeShortcut)

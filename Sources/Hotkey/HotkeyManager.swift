@@ -1,146 +1,10 @@
 import CoreGraphics
 import Foundation
 
-struct ShortcutModifiers: OptionSet, Codable, Hashable {
-    let rawValue: UInt
-
-    static let function = Self(rawValue: 1 << 0)
-    static let control = Self(rawValue: 1 << 1)
-    static let option = Self(rawValue: 1 << 2)
-    static let shift = Self(rawValue: 1 << 3)
-    static let command = Self(rawValue: 1 << 4)
-    static let supported: Self = [.function, .control, .option, .shift, .command]
-
-    init(rawValue: UInt) { self.rawValue = rawValue }
-
-    init(eventFlags: CGEventFlags) {
-        var value: Self = []
-        if eventFlags.contains(.maskSecondaryFn) { value.insert(.function) }
-        if eventFlags.contains(.maskControl) { value.insert(.control) }
-        if eventFlags.contains(.maskAlternate) { value.insert(.option) }
-        if eventFlags.contains(.maskShift) { value.insert(.shift) }
-        if eventFlags.contains(.maskCommand) { value.insert(.command) }
-        self = value
-    }
-
-    var count: Int { rawValue.nonzeroBitCount }
-
-    var displayParts: [String] {
-        var parts: [String] = []
-        if contains(.function) { parts.append("fn") }
-        if contains(.control) { parts.append("⌃") }
-        if contains(.option) { parts.append("⌥") }
-        if contains(.shift) { parts.append("⇧") }
-        if contains(.command) { parts.append("⌘") }
-        return parts
-    }
-}
-
-struct HotkeyShortcut: Codable, Equatable, Hashable {
-    let modifiers: ShortcutModifiers
-    let keyCode: Int64?
-    let keyLabel: String?
-
-    static let defaultPushToTalk = Self(modifiers: [.function, .shift])
-    static let defaultHandsFree = Self(modifiers: [.function, .control])
-
-    init(modifiers: ShortcutModifiers, keyCode: Int64? = nil, keyLabel: String? = nil) {
-        self.modifiers = modifiers.intersection(.supported)
-        self.keyCode = keyCode
-        self.keyLabel = keyLabel
-    }
-
-    var displayString: String {
-        (modifiers.displayParts + (keyLabel.map { [$0] } ?? [])).joined(separator: "  ")
-    }
-
-    var compactDisplayString: String {
-        (modifiers.displayParts + (keyLabel.map { [$0] } ?? [])).joined(separator: " ")
-    }
-
-    var isModifierOnly: Bool { keyCode == nil }
-
-    var validationMessage: String? {
-        if let keyCode, Self.reservedKeyCodes.contains(keyCode) {
-            return "Enter and Escape are reserved for hands-free controls."
-        }
-        if isModifierOnly && modifiers.count < 2 {
-            return "Press at least two modifier keys together."
-        }
-        if !isModifierOnly && modifiers.isEmpty && !Self.functionKeyCodes.contains(keyCode ?? -1) {
-            return "Add a modifier such as Command, Option, Control, Shift, or Fn."
-        }
-        return nil
-    }
-
-    func matches(flags: CGEventFlags, keyCode eventKeyCode: Int64? = nil) -> Bool {
-        ShortcutModifiers(eventFlags: flags) == modifiers && keyCode == eventKeyCode
-    }
-
-    private static let reservedKeyCodes: Set<Int64> = [36, 53, 76]
-    private static let functionKeyCodes: Set<Int64> = [
-        64, 79, 80, 90, 96, 97, 98, 99, 100, 101,
-        103, 105, 106, 107, 109, 111, 113, 118, 120, 122
-    ]
-}
-
-struct ControlTapGesture {
-    static let maximumDuration: TimeInterval = 0.6
-    static let controlKeyCodes: Set<Int64> = [59, 62]
-    static let mouseEventTypes: [CGEventType] = [
-        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
-        .otherMouseDown, .otherMouseUp, .leftMouseDragged, .rightMouseDragged,
-        .otherMouseDragged, .scrollWheel
-    ]
-
-    private var previousModifiers: ShortcutModifiers = []
-    private var candidate: (keyCode: Int64, beganAt: TimeInterval)?
-    private var heldKeys = Set<Int64>()
-    private var heldMouseButtons = Set<Int64>()
-
-    mutating func invalidate() { candidate = nil }
-
-    mutating func handle(
-        type: CGEventType, keyCode: Int64, flags: CGEventFlags,
-        time: TimeInterval, enabled: Bool, mouseButton: Int64 = 2
-    ) -> Bool {
-        let modifiers = ShortcutModifiers(eventFlags: flags)
-        let previous = previousModifiers
-        previousModifiers = modifiers
-        // Track held inputs even outside listening so key-first and button-first
-        // Control chords cannot be mistaken for a standalone tap.
-        switch type {
-        case .keyDown: heldKeys.insert(keyCode)
-        case .keyUp: heldKeys.remove(keyCode)
-        case .leftMouseDown, .leftMouseDragged: heldMouseButtons.insert(0)
-        case .leftMouseUp: heldMouseButtons.remove(0)
-        case .rightMouseDown, .rightMouseDragged: heldMouseButtons.insert(1)
-        case .rightMouseUp: heldMouseButtons.remove(1)
-        case .otherMouseDown, .otherMouseDragged: heldMouseButtons.insert(max(2, mouseButton))
-        case .otherMouseUp: heldMouseButtons.remove(max(2, mouseButton))
-        default: break
-        }
-        guard enabled else { invalidate(); return false }
-
-        if type == .flagsChanged {
-            if let candidate {
-                invalidate()
-                let duration = time - candidate.beganAt
-                return modifiers.isEmpty && previous == .control
-                    && keyCode == candidate.keyCode
-                    && duration >= 0 && duration <= Self.maximumDuration
-            }
-            if previous.isEmpty && modifiers == .control && Self.controlKeyCodes.contains(keyCode)
-                && heldKeys.isEmpty && heldMouseButtons.isEmpty {
-                candidate = (keyCode, time)
-            }
-        } else if type == .keyDown || type == .keyUp || Self.mouseEventTypes.contains(type) {
-            invalidate()
-        }
-        return false
-    }
-}
-
+/// Watches the keyboard through a session event tap and turns it into voice-input actions.
+///
+/// Every action runs after the tap callback has returned: macOS disables a tap whose callback is slow.
+@MainActor
 final class HotkeyManager {
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
@@ -149,6 +13,7 @@ final class HotkeyManager {
     var onHandsFreeCancel: (() -> Void)?
     var onInputModeToggle: (() -> Void)?
     var onAvailabilityChanged: ((Bool) -> Void)?
+
     var escapeCancelsHandsFree = false
     var enterFinishesHandsFree = false
     var controlTapSwitchesInputMode = false {
@@ -161,23 +26,30 @@ final class HotkeyManager {
         didSet {
             guard isSuspended else { return }
             invalidateControlTap()
-            if pushToTalkPressed {
-                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
-            }
-            pushToTalkPressed = false
+            releasePushToTalk()
             handsFreePressed = false
         }
     }
-
     var pushToTalkShortcut: HotkeyShortcut = .defaultPushToTalk {
-        didSet { pushToTalkPressed = false; invalidateControlTap() }
+        didSet {
+            guard oldValue != pushToTalkShortcut else { return }
+            releasePushToTalk()
+            invalidateControlTap()
+        }
     }
     var handsFreeShortcut: HotkeyShortcut = .defaultHandsFree {
-        didSet { handsFreePressed = false; invalidateControlTap() }
+        didSet {
+            guard oldValue != handsFreeShortcut else { return }
+            handsFreePressed = false
+            invalidateControlTap()
+        }
     }
 
+    private let isShortcutHeld: @MainActor (HotkeyShortcut) -> Bool
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    /// The tap holds its own reference, so a callback can never reach a released manager.
+    private var tapReference: Unmanaged<HotkeyManager>?
     private var pushToTalkPressed = false
     private var handsFreePressed = false
     private var cancellingEscapePressed = false
@@ -185,195 +57,202 @@ final class HotkeyManager {
     private var controlTap = ControlTapGesture()
     private var controlTapGeneration: UInt = 0
 
-    deinit { stop() }
+    init(isShortcutHeld: @escaping @MainActor (HotkeyShortcut) -> Bool = HotkeyManager.isHeldOnKeyboard) {
+        self.isShortcutHeld = isShortcutHeld
+    }
 
     @discardableResult
     func start() -> Bool {
         guard eventTap == nil else { return true }
-        var mask = (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
-            | (CGEventMask(1) << CGEventType.keyDown.rawValue)
-            | (CGEventMask(1) << CGEventType.keyUp.rawValue)
-            | (CGEventMask(1) << CGEventType.tapDisabledByTimeout.rawValue)
-            | (CGEventMask(1) << CGEventType.tapDisabledByUserInput.rawValue)
-        for type in ControlTapGesture.mouseEventTypes { mask |= CGEventMask(1) << type.rawValue }
+        // macOS reports a disabled tap without being asked; those types are not part of the mask.
+        let mask = ([.flagsChanged, .keyDown, .keyUp] + ControlTapGesture.mouseEventTypes)
+            .reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
 
-        let pointer = Unmanaged.passUnretained(self).toOpaque()
+        let reference = Unmanaged.passRetained(self)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: mask,
-            callback: { proxy, type, event, userInfo in
+            callback: { _, type, event, userInfo in
                 guard let userInfo else { return Unmanaged.passUnretained(event) }
                 let manager = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
-                return manager.handle(type: type, event: event)
+                // The tap's run loop source is attached to the main run loop below.
+                let swallow = MainActor.assumeIsolated { manager.handle(type: type, event: event) }
+                return swallow ? nil : Unmanaged.passUnretained(event)
             },
-            userInfo: pointer
+            userInfo: reference.toOpaque()
         ) else {
+            reference.release()
             Log.hotkey.error("Unable to create global event tap; Input Monitoring or Accessibility is missing")
             onAvailabilityChanged?(false)
             return false
         }
 
+        tapReference = reference
         eventTap = tap
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         runLoopSource = source
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         onAvailabilityChanged?(true)
-        Log.hotkey.info("Configurable global shortcuts and hands-free Enter/Escape controls started")
+        Log.hotkey.info("Global shortcuts started")
         return true
     }
 
     func stop() {
-        if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        if let runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes) }
+        if let eventTap {
+            CGEvent.tapEnable(tap: eventTap, enable: false)
+            CFMachPortInvalidate(eventTap)
         }
-        if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: false) }
         runLoopSource = nil
         eventTap = nil
-        pushToTalkPressed = false
+        releasePushToTalk()
         handsFreePressed = false
-        cancellingEscapePressed = false
-        finishingEnterPressed = false
-        invalidateControlTap()
-        controlTap = ControlTapGesture()
+        forgetHeldKeys()
+        tapReference?.release()
+        tapReference = nil
     }
 
-    // Also used by regression tests with unposted CGEvents; no global event tap required.
-    func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    /// Returns true when the event is ours and must not reach other apps.
+    ///
+    /// Tests call this with events that are never posted, so they need no event tap.
+    func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            invalidateControlTap()
-            if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
-            Log.hotkey.warning("Event tap was disabled and has been re-enabled")
-            return Unmanaged.passUnretained(event)
+            recoverDisabledTap()
+            return false
         }
 
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        let toggled = controlTap.handle(
-            type: type, keyCode: keyCode, flags: event.flags,
-            time: Double(event.timestamp) / 1_000_000_000,
-            enabled: controlTapSwitchesInputMode && !isSuspended,
-            mouseButton: event.getIntegerValueField(.mouseEventButtonNumber)
-        )
-        if toggled {
-            let generation = controlTapGeneration
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.controlTapSwitchesInputMode, !self.isSuspended,
-                      self.controlTapGeneration == generation else { return }
-                self.onInputModeToggle?()
-            }
-        }
+        recognizeControlTap(type: type, keyCode: keyCode, event: event)
+        guard !isSuspended else { return false }
 
-        guard !isSuspended else {
-            return Unmanaged.passUnretained(event)
-        }
-
-        if (type == .keyDown || type == .keyUp), Self.isEscapeKeyCode(keyCode) {
-            if type == .keyDown && escapeCancelsHandsFree {
-                if !cancellingEscapePressed {
-                    cancellingEscapePressed = true
-                    DispatchQueue.main.async { [weak self] in self?.onHandsFreeCancel?() }
-                }
-                return nil
-            }
-            if type == .keyUp && cancellingEscapePressed {
-                cancellingEscapePressed = false
-                return nil
-            }
-        }
-
-        if (type == .keyDown || type == .keyUp), Self.isEnterKeyCode(keyCode) {
-            if type == .keyDown && enterFinishesHandsFree {
-                if !finishingEnterPressed {
-                    finishingEnterPressed = true
-                    DispatchQueue.main.async { [weak self] in self?.onHandsFreeFinish?() }
-                }
-                return nil
-            }
-            if type == .keyUp && finishingEnterPressed {
-                finishingEnterPressed = false
-                return nil
-            }
-        }
-
-        if type == .flagsChanged {
+        switch type {
+        case .flagsChanged:
             handleModifierOnlyShortcuts(flags: event.flags)
             releaseKeyedShortcutsIfModifiersChanged(flags: event.flags)
-            return Unmanaged.passUnretained(event)
+            return false
+        case .keyDown:
+            return handleKeyDown(keyCode, flags: event.flags)
+        case .keyUp:
+            return handleKeyUp(keyCode)
+        default:
+            return false
         }
+    }
 
-        guard type == .keyDown || type == .keyUp else {
-            return Unmanaged.passUnretained(event)
+    private func handleKeyDown(_ keyCode: Int64, flags: CGEventFlags) -> Bool {
+        // A held key repeats; only its first press acts, but every repeat stays ours.
+        if keyCode == KeyCode.escape, escapeCancelsHandsFree {
+            if !cancellingEscapePressed { runLater { $0.onHandsFreeCancel?() } }
+            cancellingEscapePressed = true
+            return true
         }
-
-        var shouldConsume = false
-        if pushToTalkShortcut.keyCode == keyCode {
-            if type == .keyDown && pushToTalkShortcut.matches(flags: event.flags, keyCode: keyCode) {
-                shouldConsume = true
-                if !pushToTalkPressed {
-                    pushToTalkPressed = true
-                    DispatchQueue.main.async { [weak self] in self?.onKeyDown?() }
-                }
-            } else if type == .keyUp && pushToTalkPressed {
-                shouldConsume = true
-                pushToTalkPressed = false
-                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
-            }
+        if KeyCode.enterKeys.contains(keyCode), enterFinishesHandsFree {
+            if !finishingEnterPressed { runLater { $0.onHandsFreeFinish?() } }
+            finishingEnterPressed = true
+            return true
         }
-
-        if handsFreeShortcut.keyCode == keyCode {
-            if type == .keyDown && handsFreeShortcut.matches(flags: event.flags, keyCode: keyCode) {
-                shouldConsume = true
-                if !handsFreePressed {
-                    handsFreePressed = true
-                    DispatchQueue.main.async { [weak self] in self?.onHandsFreeToggle?() }
-                }
-            } else if type == .keyUp && handsFreePressed {
-                shouldConsume = true
-                handsFreePressed = false
-            }
+        if pushToTalkShortcut.matches(flags: flags, keyCode: keyCode) {
+            pressPushToTalk()
+            return true
         }
+        if handsFreeShortcut.matches(flags: flags, keyCode: keyCode) {
+            pressHandsFree()
+            return true
+        }
+        return false
+    }
 
-        return shouldConsume ? nil : Unmanaged.passUnretained(event)
+    private func handleKeyUp(_ keyCode: Int64) -> Bool {
+        if keyCode == KeyCode.escape, cancellingEscapePressed {
+            cancellingEscapePressed = false
+            return true
+        }
+        if KeyCode.enterKeys.contains(keyCode), finishingEnterPressed {
+            finishingEnterPressed = false
+            return true
+        }
+        if pushToTalkShortcut.keyCode == keyCode, pushToTalkPressed {
+            releasePushToTalk()
+            return true
+        }
+        if handsFreeShortcut.keyCode == keyCode, handsFreePressed {
+            handsFreePressed = false
+            return true
+        }
+        return false
     }
 
     private func handleModifierOnlyShortcuts(flags: CGEventFlags) {
         if pushToTalkShortcut.isModifierOnly {
-            let active = pushToTalkShortcut.matches(flags: flags)
-            if active && !pushToTalkPressed {
-                pushToTalkPressed = true
-                DispatchQueue.main.async { [weak self] in self?.onKeyDown?() }
-            } else if !active && pushToTalkPressed {
-                pushToTalkPressed = false
-                DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
-            }
+            if pushToTalkShortcut.matches(flags: flags) { pressPushToTalk() } else { releasePushToTalk() }
         }
-
         if handsFreeShortcut.isModifierOnly {
-            let active = handsFreeShortcut.matches(flags: flags)
-            if active && !handsFreePressed {
-                handsFreePressed = true
-                DispatchQueue.main.async { [weak self] in self?.onHandsFreeToggle?() }
-            } else if !active {
-                handsFreePressed = false
-            }
+            if handsFreeShortcut.matches(flags: flags) { pressHandsFree() } else { handsFreePressed = false }
         }
     }
 
     private func releaseKeyedShortcutsIfModifiersChanged(flags: CGEventFlags) {
         let currentModifiers = ShortcutModifiers(eventFlags: flags)
-        if !pushToTalkShortcut.isModifierOnly,
-           pushToTalkPressed,
-           currentModifiers != pushToTalkShortcut.modifiers {
-            pushToTalkPressed = false
-            DispatchQueue.main.async { [weak self] in self?.onKeyUp?() }
+        if !pushToTalkShortcut.isModifierOnly, currentModifiers != pushToTalkShortcut.modifiers {
+            releasePushToTalk()
         }
-        if !handsFreeShortcut.isModifierOnly,
-           handsFreePressed,
-           currentModifiers != handsFreeShortcut.modifiers {
+        if !handsFreeShortcut.isModifierOnly, currentModifiers != handsFreeShortcut.modifiers {
             handsFreePressed = false
         }
+    }
+
+    private func pressPushToTalk() {
+        guard !pushToTalkPressed else { return }
+        pushToTalkPressed = true
+        runLater { $0.onKeyDown?() }
+    }
+
+    private func releasePushToTalk() {
+        guard pushToTalkPressed else { return }
+        pushToTalkPressed = false
+        runLater { $0.onKeyUp?() }
+    }
+
+    private func pressHandsFree() {
+        guard !handsFreePressed else { return }
+        handsFreePressed = true
+        runLater { $0.onHandsFreeToggle?() }
+    }
+
+    private func recognizeControlTap(type: CGEventType, keyCode: Int64, event: CGEvent) {
+        let tapped = controlTap.handle(
+            type: type, keyCode: keyCode, flags: event.flags,
+            time: Double(event.timestamp) / 1_000_000_000,
+            enabled: controlTapSwitchesInputMode && !isSuspended,
+            mouseButton: event.getIntegerValueField(.mouseEventButtonNumber)
+        )
+        guard tapped else { return }
+        let generation = controlTapGeneration
+        runLater { manager in
+            // The recording this tap belonged to may have ended in the meantime.
+            guard manager.controlTapSwitchesInputMode, !manager.isSuspended,
+                  manager.controlTapGeneration == generation else { return }
+            manager.onInputModeToggle?()
+        }
+    }
+
+    /// Events are lost while a tap is disabled. A missed key-up would leave the microphone on.
+    private func recoverDisabledTap() {
+        if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+        forgetHeldKeys()
+        if !isShortcutHeld(pushToTalkShortcut) { releasePushToTalk() }
+        if !isShortcutHeld(handsFreeShortcut) { handsFreePressed = false }
+        Log.hotkey.warning("Event tap was disabled and has been re-enabled")
+    }
+
+    private func forgetHeldKeys() {
+        cancellingEscapePressed = false
+        finishingEnterPressed = false
+        invalidateControlTap()
+        controlTap = ControlTapGesture()
     }
 
     private func invalidateControlTap() {
@@ -381,17 +260,18 @@ final class HotkeyManager {
         controlTapGeneration &+= 1
     }
 
-    static func isPushToTalkActive(flags: CGEventFlags) -> Bool {
-        HotkeyShortcut.defaultPushToTalk.matches(flags: flags)
+    private func runLater(_ action: @escaping @MainActor (HotkeyManager) -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            if let self { action(self) }
+        }
     }
 
-    static func isHandsFreeToggleActive(flags: CGEventFlags) -> Bool {
-        HotkeyShortcut.defaultHandsFree.matches(flags: flags)
-    }
-
-    static func isEscapeKeyCode(_ keyCode: Int64) -> Bool { keyCode == 53 }
-
-    static func isEnterKeyCode(_ keyCode: Int64) -> Bool {
-        keyCode == 36 || keyCode == 76
+    /// Reads the physical keyboard instead of relying on events seen so far.
+    static func isHeldOnKeyboard(_ shortcut: HotkeyShortcut) -> Bool {
+        let state = CGEventSourceStateID.combinedSessionState
+        guard ShortcutModifiers(eventFlags: CGEventSource.flagsState(state)) == shortcut.modifiers else {
+            return false
+        }
+        return shortcut.keyCode.map { CGEventSource.keyState(state, key: CGKeyCode($0)) } ?? true
     }
 }

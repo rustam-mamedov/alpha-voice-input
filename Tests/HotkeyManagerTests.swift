@@ -2,7 +2,8 @@ import CoreGraphics
 import XCTest
 @testable import AlphaVoiceInput
 
-final class RecordingModeToggleTests: XCTestCase {
+@MainActor
+final class HotkeyManagerTests: XCTestCase {
     func testStandaloneLeftAndRightControlTapsRepeat() {
         var gesture = ControlTapGesture()
         for (index, key) in [Int64(59), 59, 62, 62].enumerated() {
@@ -51,7 +52,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertFalse(gesture.handle(type: .flagsChanged, keyCode: 59, flags: [], time: 3.1, enabled: true))
     }
 
-    @MainActor
     func testDefaultStartChordReleaseDoesNotToggleInEitherOrder() async {
         for releaseFnFirst in [true, false] {
             let manager = HotkeyManager()
@@ -79,7 +79,6 @@ final class RecordingModeToggleTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testFnPressedAfterControlDoesNotToggleOnRelease() async {
         let manager = HotkeyManager()
         var modeToggles = 0
@@ -93,7 +92,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertEqual(modeToggles, 0)
     }
 
-    @MainActor
     func testControlCAndControlClickPassThroughWithoutSwitching() async {
         let manager = HotkeyManager()
         manager.controlTapSwitchesInputMode = true
@@ -111,7 +109,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertEqual(modeToggles, 0)
     }
 
-    @MainActor
     func testKeyFirstAndMouseFirstControlChordsDoNotSwitchAndRecover() async {
         let heldInputs: [(CGEventType, CGEventType, Int64)] = [
             (.keyDown, .keyUp, 8),
@@ -140,7 +137,6 @@ final class RecordingModeToggleTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testDisabledAndShortcutCaptureContextsNeverSwitchModes() async {
         let manager = HotkeyManager()
         var toggles = 0
@@ -160,7 +156,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertEqual(toggles, 1)
     }
 
-    @MainActor
     func testQueuedToggleCannotCrossListeningSessions() async {
         let manager = HotkeyManager()
         var toggles = 0
@@ -178,7 +173,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertEqual(toggles, 1)
     }
 
-    @MainActor
     func testTapDisableStopAndShortcutChangesInvalidatePendingTap() async {
         for interruption in 0..<3 {
             let manager = HotkeyManager()
@@ -195,7 +189,6 @@ final class RecordingModeToggleTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testEnterAndEscapeRemainConsumedAndKeepTheirActions() async {
         for key in [Int64(36), 76, 53] {
             let manager = HotkeyManager()
@@ -219,7 +212,6 @@ final class RecordingModeToggleTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testCustomHandsFreeShortcutAndRepeatedModeTaps() async {
         let manager = HotkeyManager()
         manager.handsFreeShortcut = HotkeyShortcut(modifiers: [.control], keyCode: 2, keyLabel: "D")
@@ -243,7 +235,6 @@ final class RecordingModeToggleTests: XCTestCase {
         XCTAssertEqual(toggles, 3)
     }
 
-    @MainActor
     func testFinalModeKeepsCapturedLanguageCleanupAndSavedDefault() {
         let name = "mode-toggle-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
@@ -267,12 +258,75 @@ final class RecordingModeToggleTests: XCTestCase {
         }
     }
 
+    func testMissedKeyUpIsReportedWhenTheTapRecovers() async {
+        var isHeld = true
+        let manager = HotkeyManager(isShortcutHeld: { _ in isHeld })
+        var events: [String] = []
+        manager.onKeyDown = { events.append("down") }
+        manager.onKeyUp = { events.append("up") }
+        route(manager, .flagsChanged, 56, [.maskSecondaryFn, .maskShift], 0)
+        route(manager, .tapDisabledByTimeout, 0, [], 0.1)
+        await flushCallbacks()
+        XCTAssertEqual(events, ["down"], "Still held, so the recording goes on")
+
+        isHeld = false
+        route(manager, .tapDisabledByTimeout, 0, [], 0.2)
+        await flushCallbacks()
+        XCTAssertEqual(events, ["down", "up"])
+    }
+
+    func testStoppingOrChangingTheShortcutReleasesPushToTalk() async {
+        for interruption in [
+            { (manager: HotkeyManager) in manager.stop() },
+            { $0.isSuspended = true },
+            { $0.pushToTalkShortcut = HotkeyShortcut(modifiers: [.option, .command]) }
+        ] {
+            let manager = HotkeyManager()
+            var releases = 0
+            manager.onKeyUp = { releases += 1 }
+            route(manager, .flagsChanged, 56, [.maskSecondaryFn, .maskShift], 0)
+            interruption(manager)
+            route(manager, .flagsChanged, 56, [], 0.1)
+            await flushCallbacks()
+            XCTAssertEqual(releases, 1)
+        }
+    }
+
+    func testEscapeWorksAgainAfterItsKeyUpWasMissed() async {
+        let manager = HotkeyManager(isShortcutHeld: { _ in false })
+        manager.escapeCancelsHandsFree = true
+        var cancellations = 0
+        manager.onHandsFreeCancel = { cancellations += 1 }
+        route(manager, .keyDown, 53, [], 0)
+        route(manager, .keyDown, 53, [], 0.1)
+        route(manager, .tapDisabledByTimeout, 0, [], 0.2)
+        route(manager, .keyDown, 53, [], 0.3)
+        await flushCallbacks()
+        XCTAssertEqual(cancellations, 2, "One per press; the repeat in between does not count")
+    }
+
+    func testKeyedPushToTalkEndsWithEitherItsKeyOrItsModifier() async {
+        for modifierFirst in [true, false] {
+            let manager = HotkeyManager()
+            manager.pushToTalkShortcut = HotkeyShortcut(modifiers: [.option], keyCode: 49, keyLabel: "Space")
+            var events: [String] = []
+            manager.onKeyDown = { events.append("down") }
+            manager.onKeyUp = { events.append("up") }
+            XCTAssertFalse(route(manager, .keyDown, 49, .maskAlternate, 0))
+            XCTAssertFalse(route(manager, .keyDown, 49, .maskAlternate, 0.1), "Repeats are swallowed too")
+            if modifierFirst { route(manager, .flagsChanged, 58, [], 0.2) }
+            route(manager, .keyUp, 49, [], 0.3)
+            await flushCallbacks()
+            XCTAssertEqual(events, ["down", "up"])
+        }
+    }
+
     @discardableResult
     private func route(_ manager: HotkeyManager, _ type: CGEventType, _ key: Int64, _ flags: CGEventFlags, _ time: TimeInterval) -> Bool {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: type != .keyUp)!
         event.flags = flags
         event.timestamp = UInt64(time * 1_000_000_000)
-        return manager.handle(type: type, event: event) != nil
+        return !manager.handle(type: type, event: event)
     }
 
     private func flushCallbacks() async {

@@ -15,13 +15,7 @@ enum KeychainError: LocalizedError {
 struct KeychainService {
     private let account = "openai-api-key"
 
-    // Production keeps the original service so existing users retain their
-    // key. Fresh-install QA builds override it in Info.plist and therefore
-    // exercise the same empty-Keychain experience as a brand-new user.
-    private var service: String {
-        Bundle.main.object(forInfoDictionaryKey: "AlphaKeychainService") as? String
-            ?? "com.local.OpenAIVoiceInput"
-    }
+    private let service = AppIdentity.keychainService
 
     func saveAPIKey(_ key: String) throws {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)

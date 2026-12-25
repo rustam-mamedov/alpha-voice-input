@@ -47,14 +47,15 @@ struct TranscriptionEntry: Codable, Identifiable, Equatable {
 final class TranscriptionHistoryStore: ObservableObject {
     @Published private(set) var entries: [TranscriptionEntry]
 
-    let fileURL: URL
+    private let file: JSONFileStore<[TranscriptionEntry]>
 
     init(fileURL: URL? = nil) {
-        self.fileURL = fileURL ?? Self.defaultFileURL
-        if fileURL == nil && Self.shouldMigrateLegacyHistory {
-            Self.migrateLegacyHistoryIfNeeded(to: self.fileURL)
+        let url = fileURL ?? AppIdentity.supportFile("transcriptions.json")
+        if fileURL == nil && AppIdentity.supportDirectoryName == "Alpha Voice Input" {
+            Self.migrateLegacyHistoryIfNeeded(to: url)
         }
-        entries = Self.load(from: self.fileURL)
+        file = JSONFileStore(fileURL: url)
+        entries = (file.load() ?? []).sorted { $0.createdAt > $1.createdAt }
     }
 
     @discardableResult
@@ -111,61 +112,20 @@ final class TranscriptionHistoryStore: ObservableObject {
     }
 
     func deleteAll() {
-        guard !entries.isEmpty else { return }
         entries.removeAll()
+        file.removeUnreadableFiles()
         persist()
     }
 
     private func persist() {
-        do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try encoder.encode(entries).write(to: fileURL, options: [.atomic])
-            Log.app.info("Transcription history saved; count=\(self.entries.count, privacy: .public)")
-        } catch {
-            Log.app.error("Could not save transcription history: \(error.localizedDescription, privacy: .public)")
-        }
+        file.save(entries)
     }
 
-    private static func load(from fileURL: URL) -> [TranscriptionEntry] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        do {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode([TranscriptionEntry].self, from: data)
-                .sorted { $0.createdAt > $1.createdAt }
-        } catch {
-            Log.app.error("Could not load transcription history: \(error.localizedDescription, privacy: .public)")
-            return []
-        }
-    }
-
-    private static var defaultFileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base
-            .appendingPathComponent(applicationSupportDirectoryName, isDirectory: true)
-            .appendingPathComponent("transcriptions.json")
-    }
-
-    private static var applicationSupportDirectoryName: String {
-        Bundle.main.object(forInfoDictionaryKey: "AlphaApplicationSupportDirectory") as? String
-            ?? "Alpha Voice Input"
-    }
-
-    private static var shouldMigrateLegacyHistory: Bool {
-        applicationSupportDirectoryName == "Alpha Voice Input"
-    }
-
+    /// The app was called "OpenAI Voice Input" before version 1.0 and kept its history under that name.
     private static func migrateLegacyHistoryIfNeeded(to newURL: URL) {
         let manager = FileManager.default
         guard !manager.fileExists(atPath: newURL.path) else { return }
-        let base = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let legacyURL = base
+        let legacyURL = AppIdentity.applicationSupport
             .appendingPathComponent("OpenAI Voice Input", isDirectory: true)
             .appendingPathComponent("transcriptions.json")
         guard manager.fileExists(atPath: legacyURL.path) else { return }

@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 enum Log {
-    private static let subsystem = Bundle.main.bundleIdentifier ?? "com.local.OpenAIVoiceInput"
+    private static let subsystem = AppIdentity.bundleIdentifier
 
     static let app = Logger(subsystem: subsystem, category: "app")
     static let hotkey = Logger(subsystem: subsystem, category: "hotkey")

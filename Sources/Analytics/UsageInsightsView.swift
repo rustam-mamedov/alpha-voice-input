@@ -59,7 +59,7 @@ struct UsageInsightsView: View {
                     } else {
                         metricGrid
                         diagnostics
-                        recommendations
+                        observations
                     }
 
                     privacyAndControls
@@ -109,7 +109,7 @@ struct UsageInsightsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Usage Insights")
                     .font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("Evidence for making Alpha Voice Input feel even better.")
+                Text("How you use voice input, measured on this Mac.")
                     .font(.system(size: 13.5, design: .rounded))
                     .foregroundStyle(.secondary)
             }
@@ -152,7 +152,7 @@ struct UsageInsightsView: View {
             systemImage: "waveform.path.ecg.rectangle",
             description: Text(settings.usageAnalyticsEnabled
                 ? "Use dictation normally. Privacy-safe metrics will appear after your next session."
-                : "Turn on local usage analytics below to start learning from your workflow.")
+                : "Turn on local usage analytics below to see metrics here.")
         )
         .frame(maxWidth: .infinity, minHeight: 260)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
@@ -207,8 +207,8 @@ struct UsageInsightsView: View {
                 )
                 Divider()
                 metricLine(
-                    "End-to-end latency",
-                    value: formatDuration(snapshot.medianTotalLatency),
+                    "Median wait outside recording",
+                    value: formatDuration(snapshot.medianProcessingTime),
                     icon: "bolt.fill"
                 )
                 Divider()
@@ -267,23 +267,23 @@ struct UsageInsightsView: View {
         }
     }
 
-    private var recommendations: some View {
+    private var observations: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Label("PRODUCT OPPORTUNITIES", systemImage: "sparkles")
+            Label("OBSERVATIONS", systemImage: "sparkles")
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(.secondary)
 
-            ForEach(snapshot.recommendations) { recommendation in
+            ForEach(snapshot.observations) { observation in
                 HStack(alignment: .top, spacing: 13) {
-                    Image(systemName: recommendation.systemImage)
+                    Image(systemName: observation.systemImage)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.cyan)
                         .frame(width: 32, height: 32)
                         .background(.cyan.opacity(0.10), in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(recommendation.title)
+                        Text(observation.title)
                             .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                        Text(recommendation.detail)
+                        Text(observation.detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -322,7 +322,7 @@ struct UsageInsightsView: View {
                 Button {
                     copyReport()
                 } label: {
-                    Label(reportCopied ? "Report copied" : "Copy report for Codex", systemImage: reportCopied ? "checkmark" : "doc.on.doc")
+                    Label(reportCopied ? "Report copied" : "Copy report", systemImage: reportCopied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sessions.isEmpty)
@@ -382,7 +382,7 @@ struct UsageInsightsView: View {
     }
 
     private func copyReport() {
-        let report = store.markdownReport(sessions: sessions, interactions: interactions)
+        let report = snapshot.markdownReport()
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
         store.recordInteraction(.insightsReportCopied)

@@ -538,8 +538,10 @@ struct SettingsView: View {
         isTestingKey = true
         defer { isTestingKey = false }
         do {
-            try keychain.saveAPIKey(apiKey)
-            try await transcriber.testAPIKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+            // Saved only when it works, so a typo cannot replace a good key.
+            let candidate = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            try await transcriber.testAPIKey(candidate)
+            try keychain.saveAPIKey(candidate)
             keyStatus = "Connected"
         } catch {
             keyStatus = error.localizedDescription

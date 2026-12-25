@@ -510,8 +510,8 @@ struct OnboardingView: View {
         keyMessage = ""
         defer { isTestingKey = false }
         do {
-            try keychain.saveAPIKey(trimmed)
             try await transcriber.testAPIKey(trimmed)
+            try keychain.saveAPIKey(trimmed)
             verifiedKey = trimmed
             keyMessage = "Connected"
         } catch {

@@ -15,10 +15,10 @@ A macOS menu bar app that types what you say into whatever app you are using. Ho
 
 - **Push-to-talk or hands-free.** Hold <kbd>fn</kbd> <kbd>⇧</kbd> while you speak, or tap <kbd>fn</kbd> <kbd>⌃</kbd> once and finish with <kbd>⏎</kbd>. <kbd>esc</kbd> cancels a hands-free recording. Both shortcuts can be changed.
 - **Dictation** keeps your wording. **Prompt input** adds a second step that rewrites rambling speech into a clear prompt for an AI assistant and keeps the original next to it. Tap <kbd>⌃</kbd> during a hands-free recording to switch between them.
-- **Works where simple text insertion fails:** web editors, terminals, and the terminals inside JetBrains IDEs, including full-screen command-line tools.
+- **Works where simple text insertion fails:** web editors in the common browsers, terminals, and the terminals inside JetBrains IDEs, including full-screen command-line tools.
 - **Mixed Russian and English** in one sentence is kept as spoken, without translation. This is what the app was first built for, and the transcription prompt is written for it. Other languages may work but are not tuned.
 - **Searchable history** on your Mac. Text is saved before it is inserted, so it survives a crash of the target app.
-- **Usage Insights** without tracking: counts, durations and app names, computed and stored locally.
+- **Usage Insights** without tracking: sessions, durations and app names, computed and stored locally.
 
 <table>
   <tr>
@@ -53,7 +53,7 @@ cd alpha-voice-input
 
 Move `dist/Alpha Voice Input.app` to `/Applications` and open it. A short setup asks for the API key and three permissions: Microphone, Accessibility (to insert text) and Input Monitoring (to notice the shortcuts).
 
-**Or download the ZIP** from [Releases](https://github.com/rustam-mamedov/alpha-voice-input/releases). It is a universal build, but it is signed ad hoc and **not notarised by Apple**, so macOS blocks the first launch. Read [what that means and how to open it](docs/distribution.md) before you decide to trust it.
+**Or download the ZIP** from [Releases](https://github.com/rustam-mamedov/alpha-voice-input/releases). It is a universal build, but it is signed ad hoc and **not notarized by Apple**, so macOS blocks the first launch. Read [what that means and how to open it](docs/distribution.md) before you decide to trust it.
 
 ## Privacy
 
@@ -61,7 +61,7 @@ Move `dist/Alpha Voice Input.app` to `/Applications` and open it. A short setup 
 | --- | --- |
 | Recording | Sent to OpenAI for transcription. The local file is deleted afterwards, whether that worked or not. |
 | Transcribed text | Saved in the local history. In Prompt input, also sent to OpenAI once for rewriting. |
-| Usage statistics | Stay on this Mac. They contain app names and timings, never text, and can be turned off. |
+| Usage statistics | Stay on this Mac. They contain times, durations, app names, word and character counts, languages and outcomes, never text, and can be turned off. |
 | API key | macOS Keychain. |
 
 The app has no server of its own, no telemetry and no crash reporting. It contacts only `api.openai.com`. It never records outside a session you start, and it does not send the clipboard, the screen or earlier dictations. History is a plain JSON file, not encrypted by the app. What OpenAI keeps is described in its [data controls](https://developers.openai.com/api/docs/guides/your-data).
@@ -77,7 +77,6 @@ flowchart LR
     history -->|Dictation| insertion["TextInsertionService<br/>Accessibility or ⌘V"]
     history -->|Prompt input| polishing["PromptPolishingService<br/>OpenAI"]
     polishing --> insertion
-    insertion --> app["App you were in"]
 ```
 
 About 7,000 lines of Swift 6 with strict concurrency checking, SwiftUI for the views, AppKit where macOS requires it, and no third-party packages.
@@ -85,9 +84,10 @@ About 7,000 lines of Swift 6 with strict concurrency checking, SwiftUI for the v
 A few problems that turned out to be interesting:
 
 - **There is no single way to insert text.** Accessibility works for native fields. Web editors accept that write on screen but never tell their JavaScript about it, so browsers get a real <kbd>⌘</kbd><kbd>V</kbd>. Terminals get the key press sent straight to their process. [`TextInsertionService`](Sources/TextInsertion/TextInsertionService.swift) picks the strategy per app, and refuses to paste if the wrong app is in front.
-- **The clipboard is borrowed.** Every item and type is saved before a paste and put back after it, unless you copied something in the meantime. The temporary text stays out of Universal Clipboard and carries the [markers](http://nspasteboard.org) that clipboard managers use to skip it.
-- **A shortcut can lose its key-up.** macOS disables an event tap that responds slowly, and a missed release would leave the microphone on. [`HotkeyManager`](Sources/Hotkey/HotkeyManager.swift) does its work after the callback returns and checks the physical keyboard after every interruption. A lone Control tap is told apart from <kbd>⌃</kbd><kbd>C</kbd> or a Control-click by a small state machine, [`ControlTapGesture`](Sources/Hotkey/ControlTapGesture.swift).
-- **Cancelling must win every race.** All state of a recording lives in one `Session` value in [`AppCoordinator`](Sources/App/AppCoordinator.swift). Releasing the key while the microphone is still starting, cancelling that start, and pressing the shortcut while the clipboard is being restored each have a defined result and a test.
+- **The clipboard is borrowed.** Every item and type is saved before a paste and put back after it, unless you copied something in the meantime. The temporary text stays out of Universal Clipboard and carries the [markers](https://nspasteboard.org) that clipboard managers use to skip it.
+- **A shortcut can lose its key-up.** macOS disables an event tap that responds slowly, and a missed release would leave the microphone on. [`HotkeyManager`](Sources/Hotkey/HotkeyManager.swift) does its work after the callback returns, and checks the physical keyboard whenever macOS has disabled the tap. A lone Control tap is told apart from <kbd>⌃</kbd><kbd>C</kbd> or a Control-click by a small state machine, [`ControlTapGesture`](Sources/Hotkey/ControlTapGesture.swift).
+- **The default shortcuts are the beginning of system ones.** macOS tiles windows with <kbd>fn</kbd><kbd>⌃</kbd> and an arrow. When another key joins the held modifiers, the recording that has just started is dropped without a trace and the key goes through.
+- **Canceling must win every race.** All state of a recording lives in one `Session` value in [`AppCoordinator`](Sources/App/AppCoordinator.swift). Releasing the key while the microphone is still starting, canceling that start, and pressing the shortcut while the clipboard is being restored each have a defined result and a test.
 - **A damaged file must not erase history.** [`JSONFileStore`](Sources/Utilities/JSONFileStore.swift) sets an unreadable file aside instead of replacing it with an empty one.
 - **Screenshots come from the test target.** [`LayerRenderer`](Tests/Screenshots/LayerRenderer.swift) draws the live overlay, with its blurs and animations, into a Metal texture off screen. No screen recording permission is needed.
 
@@ -104,8 +104,9 @@ The tests cover shortcuts, session races, insertion and clipboard rules, network
 ## Limitations
 
 - OpenAI only, and it needs a network connection. There is no offline mode.
-- A recording is deleted even if its transcription fails, so the words are lost. Short network failures are retried first.
-- One recording can be at most 25 MB, about 50 minutes. The app does not warn you before that.
+- A recording is deleted even if its transcription fails, so the words are lost. Short network failures are retried first, for about seven seconds.
+- One recording can be at most 25 MB, about 50 minutes, and has to upload within ten minutes. The app does not warn you before that.
+- The default shortcuts need an <kbd>fn</kbd> key that macOS can see. Many third-party keyboards do not have one, so choose other shortcuts there.
 - After a paste, the app cannot know whether the target accepted the text. History has a copy.
 - <kbd>⌘</kbd><kbd>V</kbd> is sent as a physical key, so pasting can fail on layouts that move V, such as Dvorak.
 - Pausing background media works only up to macOS 15.3. Later versions hide playback from third-party apps.

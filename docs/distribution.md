@@ -2,7 +2,7 @@
 
 ## What you get
 
-Release builds are universal (Apple silicon and Intel) and **signed ad hoc**. There is no Apple Developer ID behind them and they are not notarised. In practice:
+Release builds are universal (Apple silicon and Intel) and **signed ad hoc**. There is no Apple Developer ID behind them and they are not notarized. In practice:
 
 - macOS cannot tell you who made the app, and Apple has not scanned it.
 - Gatekeeper blocks a downloaded copy until you allow it.

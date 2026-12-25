@@ -8,7 +8,7 @@ Only the latest release gets fixes. This is a personal project without a guarant
 
 ## What to expect from the app
 
-- **Keyboard.** The event tap sees key presses system-wide, which any global shortcut needs. It compares them with the shortcuts and keeps nothing. See [`HotkeyManager`](Sources/Hotkey/HotkeyManager.swift).
+- **Keyboard.** The event tap sees key presses, mouse clicks, drags and scrolling system-wide. Global shortcuts need the keys. The mouse tells a Control tap from a Control-click. The app compares the events with the shortcuts and keeps nothing. See [`HotkeyManager`](Sources/Hotkey/HotkeyManager.swift).
 - **Network.** Requests go only to `api.openai.com`. See [`Sources/OpenAI`](Sources/OpenAI).
 - **API key.** Kept in the macOS Keychain and never logged.
 - **Recordings.** Written to the temporary folder and deleted after use. Leftovers from a crash are deleted at the next launch.
@@ -16,5 +16,5 @@ Only the latest release gets fixes. This is a personal project without a guarant
 
 ## Known weaknesses
 
-- Releases are signed ad hoc and not notarised, and another program on the same Mac could claim the app's identity. [Details](docs/distribution.md)
+- Releases are signed ad hoc and not notarized, and another program on the same Mac could claim the app's identity. [Details](docs/distribution.md)
 - History is a plain JSON file that other programs running under your account can read.

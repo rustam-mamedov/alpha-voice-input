@@ -1,6 +1,6 @@
 import Foundation
 
-protocol PromptPolishing {
+protocol PromptPolishing: Sendable {
     func polish(_ transcription: String, apiKey: String) async throws -> String
 }
 
@@ -9,7 +9,7 @@ enum PromptPolishingError: Error {
     case invalidResponse
 }
 
-final class PromptPolishingService: PromptPolishing {
+final class PromptPolishingService: PromptPolishing, Sendable {
     static let endpoint = URL(string: "https://api.openai.com/v1/responses")!
     static let model = "gpt-6-luna"
     static let instructions = """
@@ -92,35 +92,5 @@ final class PromptPolishingService: PromptPolishing {
             .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PromptPolishingError.invalidResponse }
         return text
-    }
-}
-
-struct PromptInputResult: Equatable {
-    let text: String
-    let polishingFailed: Bool
-}
-
-struct PromptInputProcessor {
-    let polisher: any PromptPolishing
-
-    func process(_ transcription: String, mode: InputMode, apiKey: String) async throws -> PromptInputResult {
-        try Task.checkCancellation()
-        guard mode == .promptInput else {
-            return PromptInputResult(text: transcription, polishingFailed: false)
-        }
-        do {
-            let text = try await polisher.polish(transcription, apiKey: apiKey)
-            try Task.checkCancellation()
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw PromptPolishingError.invalidResponse
-            }
-            return PromptInputResult(text: text, polishingFailed: false)
-        } catch {
-            try Task.checkCancellation()
-            if error is CancellationError || (error as? URLError)?.code == .cancelled {
-                throw CancellationError()
-            }
-            return PromptInputResult(text: transcription, polishingFailed: true)
-        }
     }
 }

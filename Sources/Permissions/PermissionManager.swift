@@ -19,21 +19,38 @@ final class PermissionManager: ObservableObject {
         }
     }
 
-    @Published private(set) var microphone: State = .notDetermined
-    @Published private(set) var accessibility: State = .notDetermined
-    @Published private(set) var inputMonitoring: State = .notDetermined
+    struct Status: Equatable {
+        var microphone = State.notDetermined
+        var accessibility = State.notDetermined
+        var inputMonitoring = State.notDetermined
 
-    init() { refresh() }
-
-    func refresh() {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: microphone = .granted
-        case .notDetermined: microphone = .notDetermined
-        default: microphone = .denied
+        @MainActor
+        static func current() -> Status {
+            var status = Status()
+            switch AVCaptureDevice.authorizationStatus(for: .audio) {
+            case .authorized: status.microphone = .granted
+            case .notDetermined: status.microphone = .notDetermined
+            default: status.microphone = .denied
+            }
+            status.accessibility = AXIsProcessTrusted() ? .granted : .denied
+            status.inputMonitoring = CGPreflightListenEventAccess() ? .granted : .denied
+            return status
         }
-        accessibility = AXIsProcessTrusted() ? .granted : .denied
-        inputMonitoring = CGPreflightListenEventAccess() ? .granted : .denied
     }
+
+    @Published private var status: Status
+    private let readStatus: @MainActor () -> Status
+
+    var microphone: State { status.microphone }
+    var accessibility: State { status.accessibility }
+    var inputMonitoring: State { status.inputMonitoring }
+
+    init(readStatus: @escaping @MainActor () -> Status = Status.current) {
+        self.readStatus = readStatus
+        status = readStatus()
+    }
+
+    func refresh() { status = readStatus() }
 
     func requestMicrophone() async -> Bool {
         let granted = await AVCaptureDevice.requestAccess(for: .audio)

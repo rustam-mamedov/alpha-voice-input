@@ -34,7 +34,7 @@ private struct ClipboardSnapshot {
         pasteboard.clearContents()
         let restoredItems = items.map { stored -> NSPasteboardItem in
             let item = NSPasteboardItem()
-            stored.forEach { item.setData($0.value, forType: $0.key) }
+            for (type, data) in stored { item.setData(data, forType: type) }
             return item
         }
         if !restoredItems.isEmpty { pasteboard.writeObjects(restoredItems) }

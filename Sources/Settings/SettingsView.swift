@@ -32,7 +32,7 @@ private struct SettingsCard<Content: View>: View {
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions: PermissionManager
-    let keychain: KeychainService
+    let keychain: any APIKeyStore
     let transcriber: TranscriptionService
     let onRetryHotkey: () -> Void
     let onShortcutCaptureChanged: (Bool) -> Void
@@ -50,7 +50,7 @@ struct SettingsView: View {
         ScrollViewReader { scrollProxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    hero.id("settings-top")
+                    hero
 
                     shortcutCard
                     inputModeCard
@@ -65,10 +65,12 @@ struct SettingsView: View {
                     permissionsCard
                 }
                 .padding(22)
+                .id("content")
             }
             .onAppear {
+                // Runs after macOS has focused a control further down and scrolled to it.
                 DispatchQueue.main.async {
-                    scrollProxy.scrollTo("settings-top", anchor: .top)
+                    scrollProxy.scrollTo("content", anchor: .top)
                 }
             }
         }
@@ -165,9 +167,12 @@ struct SettingsView: View {
             }
 
             HStack(spacing: 8) {
-                Image(systemName: shortcutMessageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                if !shortcutMessage.isEmpty {
+                    Image(
+                        systemName: shortcutMessageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+                    )
                     .foregroundStyle(shortcutMessageIsError ? .orange : .green)
-                    .opacity(shortcutMessage.isEmpty ? 0 : 1)
+                }
                 Text(
                     shortcutMessage.isEmpty
                         ? "Use an F-key, a key plus a modifier, or two modifier keys together."
@@ -283,12 +288,6 @@ struct SettingsView: View {
             Toggle("Dictation cleanup", isOn: $settings.smartCleanup)
                 .disabled(settings.inputMode == .promptInput)
             Toggle("Start & stop sounds", isOn: $settings.soundsEnabled)
-            Toggle(
-                "Pause background media while listening",
-                isOn: MediaPlaybackController.isSupportedBySystem
-                    ? $settings.pauseMediaDuringRecording : .constant(false)
-            )
-            .disabled(!MediaPlaybackController.isSupportedBySystem)
             Text(
                 settings.inputMode == .promptInput
                     ? "Prompt input uses its own rewriting step. Dictation cleanup is saved for Dictation mode."
@@ -296,13 +295,12 @@ struct SettingsView: View {
             )
             .font(.caption2)
             .foregroundStyle(.tertiary)
-            Text(
-                MediaPlaybackController.isSupportedBySystem
-                    ? "Now Playing resumes only when this app paused it."
-                    : "macOS 15.4 and later do not let apps pause media in other apps."
-            )
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
+            if MediaPlaybackController.isSupportedBySystem {
+                Toggle("Pause background media while listening", isOn: $settings.pauseMediaDuringRecording)
+                Text("Now Playing resumes only when this app paused it.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .frame(maxWidth: .infinity)
     }

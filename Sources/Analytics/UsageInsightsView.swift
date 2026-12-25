@@ -52,7 +52,6 @@ struct UsageInsightsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                        .id("usage-insights-top")
 
                     if sessions.isEmpty {
                         emptyState
@@ -65,13 +64,12 @@ struct UsageInsightsView: View {
                     privacyAndControls
                 }
                 .padding(24)
+                .id("content")
             }
             .onAppear {
-                // macOS may focus the first button at the bottom of a newly
-                // created window and scroll it into view. Put the dashboard at
-                // its natural starting point after focus resolution completes.
+                // Runs after macOS has focused a control further down and scrolled to it.
                 DispatchQueue.main.async {
-                    proxy.scrollTo("usage-insights-top", anchor: .top)
+                    proxy.scrollTo("content", anchor: .top)
                 }
             }
         }
@@ -262,7 +260,7 @@ struct UsageInsightsView: View {
                 }
                 if store.sessions.contains(where: \.isBackfilled) {
                     Divider()
-                    Text("Success rate excludes historical backfill.")
+                    Text("Success rate excludes entries imported from history.")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }

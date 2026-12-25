@@ -12,9 +12,14 @@ enum KeychainError: LocalizedError {
     }
 }
 
-struct KeychainService {
-    private let account = "openai-api-key"
+protocol APIKeyStore {
+    func loadAPIKey() throws -> String?
+    /// Saving an empty key deletes the stored one.
+    func saveAPIKey(_ key: String) throws
+}
 
+struct KeychainService: APIKeyStore {
+    private let account = "openai-api-key"
     private let service = AppIdentity.keychainService
 
     func saveAPIKey(_ key: String) throws {
@@ -40,8 +45,7 @@ struct KeychainService {
         ]
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if updateStatus == errSecItemNotFound {
-            var addQuery = query
-            attributes.forEach { addQuery[$0.key] = $0.value }
+            let addQuery = query.merging(attributes) { $1 }
             let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw KeychainError.unexpectedStatus(addStatus) }
         } else if updateStatus != errSecSuccess {

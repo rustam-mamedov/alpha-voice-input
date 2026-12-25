@@ -7,7 +7,7 @@ struct OnboardingView: View {
     @ObservedObject var permissions: PermissionManager
     @ObservedObject var history: TranscriptionHistoryStore
 
-    let keychain: KeychainService
+    let keychain: any APIKeyStore
     let transcriber: TranscriptionService
     let onRetryHotkey: () -> Void
     let onComplete: () -> Void

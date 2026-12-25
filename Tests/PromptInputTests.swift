@@ -118,9 +118,10 @@ final class PromptInputTests: XCTestCase {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
             let body = try JSONSerialization.jsonObject(with: Self.requestBody(request)) as! [String: Any]
-            XCTAssertEqual(Set(body.keys), ["model", "instructions", "input", "store", "max_output_tokens"])
+            XCTAssertEqual(Set(body.keys), ["model", "instructions", "input", "store", "reasoning", "max_output_tokens"])
             XCTAssertEqual(body["input"] as? String, transcription)
-            XCTAssertEqual(body["model"] as? String, "gpt-4.1-mini")
+            XCTAssertEqual(body["model"] as? String, "gpt-6-luna")
+            XCTAssertEqual(body["reasoning"] as? [String: String], ["effort": "none"])
             XCTAssertEqual(body["store"] as? Bool, false)
             XCTAssertEqual(body["max_output_tokens"] as? Int, 8192)
             XCTAssertEqual(body["instructions"] as? String, PromptPolishingService.instructions)

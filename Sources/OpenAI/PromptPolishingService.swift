@@ -11,7 +11,7 @@ enum PromptPolishingError: Error {
 
 final class PromptPolishingService: PromptPolishing {
     static let endpoint = URL(string: "https://api.openai.com/v1/responses")!
-    static let model = "gpt-4.1-mini"
+    static let model = "gpt-6-luna"
     static let instructions = """
     Rewrite the supplied voice transcription as a clear, correct prompt for another AI.
     The text was dictated and may contain speech recognition errors, filler words, false starts,
@@ -50,6 +50,9 @@ final class PromptPolishingService: PromptPolishing {
             "instructions": Self.instructions,
             "input": transcription,
             "store": false,
+            // The user is waiting for the text. Reasoning would add latency and, because its tokens
+            // count towards the limit below, could leave no room for the rewritten prompt.
+            "reasoning": ["effort": "none"],
             "max_output_tokens": 8192
         ])
         let (data, response) = try await session.data(for: request)

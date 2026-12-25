@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E7BD8E54AD42F9CDF5249599"
-               BuildableName = "OpenAIVoiceInput.app"
-               BlueprintName = "OpenAIVoiceInput"
-               ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+               BlueprintIdentifier = "9E1BE8ED38A944B9DC154F49"
+               BuildableName = "AlphaVoiceInput.app"
+               BlueprintName = "AlphaVoiceInput"
+               ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -29,10 +29,10 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "55C76832122D0C62AA0CEF20"
-               BuildableName = "OpenAIVoiceInputTests.xctest"
-               BlueprintName = "OpenAIVoiceInputTests"
-               ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+               BlueprintIdentifier = "ABF0BC990688590E00287423"
+               BuildableName = "AlphaVoiceInputTests.xctest"
+               BlueprintName = "AlphaVoiceInputTests"
+               ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,10 +46,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E7BD8E54AD42F9CDF5249599"
-            BuildableName = "OpenAIVoiceInput.app"
-            BlueprintName = "OpenAIVoiceInput"
-            ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+            BlueprintIdentifier = "9E1BE8ED38A944B9DC154F49"
+            BuildableName = "AlphaVoiceInput.app"
+            BlueprintName = "AlphaVoiceInput"
+            ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -58,10 +58,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "55C76832122D0C62AA0CEF20"
-               BuildableName = "OpenAIVoiceInputTests.xctest"
-               BlueprintName = "OpenAIVoiceInputTests"
-               ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+               BlueprintIdentifier = "ABF0BC990688590E00287423"
+               BuildableName = "AlphaVoiceInputTests.xctest"
+               BlueprintName = "AlphaVoiceInputTests"
+               ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -82,10 +82,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E7BD8E54AD42F9CDF5249599"
-            BuildableName = "OpenAIVoiceInput.app"
-            BlueprintName = "OpenAIVoiceInput"
-            ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+            BlueprintIdentifier = "9E1BE8ED38A944B9DC154F49"
+            BuildableName = "AlphaVoiceInput.app"
+            BlueprintName = "AlphaVoiceInput"
+            ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -99,10 +99,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E7BD8E54AD42F9CDF5249599"
-            BuildableName = "OpenAIVoiceInput.app"
-            BlueprintName = "OpenAIVoiceInput"
-            ReferencedContainer = "container:OpenAIVoiceInput.xcodeproj">
+            BlueprintIdentifier = "9E1BE8ED38A944B9DC154F49"
+            BuildableName = "AlphaVoiceInput.app"
+            BlueprintName = "AlphaVoiceInput"
+            ReferencedContainer = "container:AlphaVoiceInput.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

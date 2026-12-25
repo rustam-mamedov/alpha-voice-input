@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-@testable import OpenAIVoiceInput
+@testable import AlphaVoiceInput
 
 final class RecordingModeToggleTests: XCTestCase {
     func testStandaloneLeftAndRightControlTapsRepeat() {

@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import OpenAIVoiceInput
+@testable import AlphaVoiceInput
 
 final class PromptInputTests: XCTestCase {
     @MainActor

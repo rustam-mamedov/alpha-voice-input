@@ -41,8 +41,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -project OpenAIVoiceInput.xcodeproj \
-            -scheme OpenAIVoiceInput \
+            -project AlphaVoiceInput.xcodeproj \
+            -scheme AlphaVoiceInput \
             -configuration Debug \
             -destination "platform=macOS" \
             -derivedDataPath build/TestDerivedData \

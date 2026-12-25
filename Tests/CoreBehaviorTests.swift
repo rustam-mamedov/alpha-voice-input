@@ -1,8 +1,8 @@
 import XCTest
 import CoreGraphics
-@testable import OpenAIVoiceInput
+@testable import AlphaVoiceInput
 
-final class OpenAIVoiceInputTests: XCTestCase {
+final class CoreBehaviorTests: XCTestCase {
     @MainActor
     func testTranscriptionHistoryPersistsEditsAndDeletes() throws {
         let directory = FileManager.default.temporaryDirectory

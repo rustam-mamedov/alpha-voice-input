@@ -29,7 +29,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Local utility</string>
+	<string>Copyright © 2026 Rustam Mamedov. MIT License.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Alpha Voice Input records only during a voice-input session you start, then sends that recording to OpenAI for transcription.</string>
 </dict>

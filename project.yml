@@ -1,4 +1,4 @@
-name: OpenAIVoiceInput
+name: AlphaVoiceInput
 options:
   bundleIdPrefix: com.local
   deploymentTarget:
@@ -14,7 +14,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
     GENERATE_INFOPLIST_FILE: NO
 targets:
-  OpenAIVoiceInput:
+  AlphaVoiceInput:
     type: application
     platform: macOS
     sources:
@@ -32,13 +32,11 @@ targets:
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
         NSMicrophoneUsageDescription: Alpha Voice Input records only during a voice-input session you start, then sends that recording to OpenAI for transcription.
-        NSHumanReadableCopyright: Local utility
-    entitlements:
-      path: Resources/OpenAIVoiceInput.entitlements
+        NSHumanReadableCopyright: Copyright © 2026 Rustam Mamedov. MIT License.
     settings:
       base:
         PRODUCT_NAME: Alpha Voice Input
-        PRODUCT_MODULE_NAME: OpenAIVoiceInput
+        PRODUCT_MODULE_NAME: AlphaVoiceInput
         MARKETING_VERSION: 1.4.1
         CURRENT_PROJECT_VERSION: 7
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -56,25 +54,25 @@ targets:
           ALPHA_DISPLAY_NAME: Alpha Voice Input Debug
           ALPHA_APPLICATION_SUPPORT_DIRECTORY: Alpha Voice Input Debug
           ALPHA_KEYCHAIN_SERVICE: com.local.OpenAIVoiceInput.debug
-  OpenAIVoiceInputTests:
+  AlphaVoiceInputTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - path: Tests
     dependencies:
-      - target: OpenAIVoiceInput
+      - target: AlphaVoiceInput
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.local.OpenAIVoiceInputTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.AlphaVoiceInputTests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
-  OpenAIVoiceInput:
+  AlphaVoiceInput:
     build:
       targets:
-        OpenAIVoiceInput: all
-        OpenAIVoiceInputTests: [test]
+        AlphaVoiceInput: all
+        AlphaVoiceInputTests: [test]
     test:
       targets:
-        - OpenAIVoiceInputTests
+        - AlphaVoiceInputTests

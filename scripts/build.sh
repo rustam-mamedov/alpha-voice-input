@@ -6,8 +6,8 @@ cd "$PROJECT_DIR"
 
 xcodegen generate
 xcodebuild \
-  -project OpenAIVoiceInput.xcodeproj \
-  -scheme OpenAIVoiceInput \
+  -project AlphaVoiceInput.xcodeproj \
+  -scheme AlphaVoiceInput \
   -configuration Release \
   -derivedDataPath build/DerivedData \
   CODE_SIGN_IDENTITY=- \

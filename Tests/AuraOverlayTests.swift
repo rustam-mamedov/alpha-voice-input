@@ -1,5 +1,5 @@
 import XCTest
-@testable import OpenAIVoiceInput
+@testable import AlphaVoiceInput
 
 final class AuraOverlayTests: XCTestCase {
     func testCanceledPhaseIsVisibleAndClearlyTitled() {

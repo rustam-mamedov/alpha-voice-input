@@ -1,7 +1,7 @@
 import AppKit
 
 @main
-enum OpenAIVoiceInputApplication {
+enum AlphaVoiceInputApp {
     @MainActor
     static func main() {
         let application = NSApplication.shared

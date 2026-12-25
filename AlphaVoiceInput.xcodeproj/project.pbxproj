@@ -1,0 +1,662 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04784A99F277EB9B64D0FE9F /* SoundFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23684F84A5E825E1A87BBD54 /* SoundFeedback.swift */; };
+		0CEA7DA5ED7F4D7EF79CB8DA /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8189891C879C15A950C76737 /* AppModel.swift */; };
+		0FEDDD31572DF20A199F8A3D /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52A4E7F83F1B7C9819BC088A /* HotkeyManager.swift */; };
+		1FB85AE73788C3E5C41A839F /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E514B0378DA9276211BA9941 /* AppCoordinator.swift */; };
+		266E4BE932AF2D6CB7C81187 /* TranscriptionHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9418C67E63EFCB408EA0931A /* TranscriptionHistoryStore.swift */; };
+		2E5A00CD6D6232FCCF1BD80F /* CoreBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5ABCE3266838E858067FC7 /* CoreBehaviorTests.swift */; };
+		2FFDA433568F22A286844F32 /* ApplicationMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02422EECFF5D70BA400DFF35 /* ApplicationMenu.swift */; };
+		346E598AA5C283E885D54F58 /* TranscriptionHistoryWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A782842E0C6BF3C2566B1CF /* TranscriptionHistoryWindowController.swift */; };
+		4DCA8662AD7638AFC9F78E4B /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83905AE43513BCAFA5227053 /* AudioRecorder.swift */; };
+		4F0361D33DB7C662875FA022 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 12BF566C6521F4AAAE534E15 /* Assets.xcassets */; };
+		51E1395E10BA62E0AB8DACDA /* RecordingModeToggleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175496E7013EB43DD5222133 /* RecordingModeToggleTests.swift */; };
+		543DA1AD40F75D459B6E45CE /* TranscriptionHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9406DD46D9D0123FA253423B /* TranscriptionHistoryView.swift */; };
+		5D97A2B29F6D59742DE2568E /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F053601ED4F253FB58821807 /* PermissionManager.swift */; };
+		60343C19F4697FC9451A4A24 /* AppWindowPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F7E1542D952231A60FEE79 /* AppWindowPresenter.swift */; };
+		6C09523758E7ED83446E578D /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5F1E80BB9F1A5850AA4D6B /* StatusBarController.swift */; };
+		70FA7E0D6334BDFC69B455B9 /* UsageInsightsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8C1CCD465385FD10D2620E1 /* UsageInsightsWindowController.swift */; };
+		77E1956B5D4BF73C3F08F8A7 /* UsageInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2EA9C74CF4146CF1A598A9 /* UsageInsightsView.swift */; };
+		8186C24318ECCC6FF893B3C7 /* UsageAnalyticsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AACD786875E4CBA7FB36859B /* UsageAnalyticsStore.swift */; };
+		82948AD5CBD93F5AEB4F0B0D /* PromptInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1A96A948452018C07C314B /* PromptInputTests.swift */; };
+		866FCFCCE9C12CCB3097E515 /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD01D67E1EEAB6B1AC4F9A0F /* OnboardingWindowController.swift */; };
+		87EC700C617E07FD30EE48AE /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C9AF087495D1AD45A6B39F /* KeychainService.swift */; };
+		8B5BFC3D732436A34C2C40F1 /* AuraOverlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A54DD95FD72BC821F2A7630 /* AuraOverlayTests.swift */; };
+		8C1A5B073916820C4CD1A62E /* RecordingIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5249DD7A1A4077D7ED7A50D /* RecordingIndicator.swift */; };
+		9780F4FB3DA461043F479E70 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46C1F2CF4F36F304BEC3F10 /* Log.swift */; };
+		97D7593D7108A25AEEE1572F /* AlphaVoiceInputApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49BA6C5CE247B3CEDCF05BB8 /* AlphaVoiceInputApp.swift */; };
+		9BB163B46CC34375EA9708F4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE7978528DE0605F0F11803 /* SettingsView.swift */; };
+		B601DAC49D081C0F7717BD63 /* TranscriptionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD76B326D95DB35DDF72F4C /* TranscriptionService.swift */; };
+		C92DDF9B683DE29E0EF21871 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1092445B5C0E063B3FFDC3CE /* OnboardingView.swift */; };
+		CF8464822D996F86ECC15E54 /* PromptPolishingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9C63ED0C1A0393BC5AE4549 /* PromptPolishingService.swift */; };
+		D3B05740145A7D0893120C4A /* TextInsertionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6B54534BFBAAA2F88C083CD /* TextInsertionService.swift */; };
+		D4403C1EF97A0E9C59C6B6A8 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C25CFB948213DB7B933CE1 /* AppDelegate.swift */; };
+		D9A2F2314BAD7EF60EDB58D3 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887976C3413ACD4BDEC9D55B /* SettingsWindowController.swift */; };
+		D9C503A73C891B45E1CE2A2B /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EEBDC2A38E6247762E700E5 /* AppSettings.swift */; };
+		F74E381ACDE09F6617A7E283 /* MediaPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65871D34E9D7E283049A3B6 /* MediaPlaybackController.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		10E3D0ADF2CD895C888A53A5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 16A11AD4429F706AFBB2740D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9E1BE8ED38A944B9DC154F49;
+			remoteInfo = AlphaVoiceInput;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		02422EECFF5D70BA400DFF35 /* ApplicationMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationMenu.swift; sourceTree = "<group>"; };
+		0A54DD95FD72BC821F2A7630 /* AuraOverlayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraOverlayTests.swift; sourceTree = "<group>"; };
+		1092445B5C0E063B3FFDC3CE /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		12BF566C6521F4AAAE534E15 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		175496E7013EB43DD5222133 /* RecordingModeToggleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingModeToggleTests.swift; sourceTree = "<group>"; };
+		23684F84A5E825E1A87BBD54 /* SoundFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundFeedback.swift; sourceTree = "<group>"; };
+		2B2EA9C74CF4146CF1A598A9 /* UsageInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageInsightsView.swift; sourceTree = "<group>"; };
+		3A782842E0C6BF3C2566B1CF /* TranscriptionHistoryWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionHistoryWindowController.swift; sourceTree = "<group>"; };
+		3AD76B326D95DB35DDF72F4C /* TranscriptionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionService.swift; sourceTree = "<group>"; };
+		49BA6C5CE247B3CEDCF05BB8 /* AlphaVoiceInputApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlphaVoiceInputApp.swift; sourceTree = "<group>"; };
+		4EEBDC2A38E6247762E700E5 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		4FE7978528DE0605F0F11803 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		52A4E7F83F1B7C9819BC088A /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		76621BAE681D183C37BE6554 /* AlphaVoiceInputTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AlphaVoiceInputTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C5ABCE3266838E858067FC7 /* CoreBehaviorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreBehaviorTests.swift; sourceTree = "<group>"; };
+		8189891C879C15A950C76737 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		83905AE43513BCAFA5227053 /* AudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorder.swift; sourceTree = "<group>"; };
+		887976C3413ACD4BDEC9D55B /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		88C9AF087495D1AD45A6B39F /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		8B5F1E80BB9F1A5850AA4D6B /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
+		90C25CFB948213DB7B933CE1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		931C419AF422BC456263EC36 /* AlphaVoiceInput.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AlphaVoiceInput.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9406DD46D9D0123FA253423B /* TranscriptionHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionHistoryView.swift; sourceTree = "<group>"; };
+		9418C67E63EFCB408EA0931A /* TranscriptionHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionHistoryStore.swift; sourceTree = "<group>"; };
+		A46C1F2CF4F36F304BEC3F10 /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		A5249DD7A1A4077D7ED7A50D /* RecordingIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingIndicator.swift; sourceTree = "<group>"; };
+		AACD786875E4CBA7FB36859B /* UsageAnalyticsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageAnalyticsStore.swift; sourceTree = "<group>"; };
+		B6B54534BFBAAA2F88C083CD /* TextInsertionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextInsertionService.swift; sourceTree = "<group>"; };
+		BD01D67E1EEAB6B1AC4F9A0F /* OnboardingWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingWindowController.swift; sourceTree = "<group>"; };
+		C5F7E1542D952231A60FEE79 /* AppWindowPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppWindowPresenter.swift; sourceTree = "<group>"; };
+		C8C1CCD465385FD10D2620E1 /* UsageInsightsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageInsightsWindowController.swift; sourceTree = "<group>"; };
+		D9C63ED0C1A0393BC5AE4549 /* PromptPolishingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptPolishingService.swift; sourceTree = "<group>"; };
+		DA1A96A948452018C07C314B /* PromptInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptInputTests.swift; sourceTree = "<group>"; };
+		E514B0378DA9276211BA9941 /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
+		F053601ED4F253FB58821807 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		F65871D34E9D7E283049A3B6 /* MediaPlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackController.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		4474D30E92AF91E1903037A9 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				9418C67E63EFCB408EA0931A /* TranscriptionHistoryStore.swift */,
+				9406DD46D9D0123FA253423B /* TranscriptionHistoryView.swift */,
+				3A782842E0C6BF3C2566B1CF /* TranscriptionHistoryWindowController.swift */,
+			);
+			path = History;
+			sourceTree = "<group>";
+		};
+		516DADC3CCDA52974CC61C27 /* TextInsertion */ = {
+			isa = PBXGroup;
+			children = (
+				B6B54534BFBAAA2F88C083CD /* TextInsertionService.swift */,
+			);
+			path = TextInsertion;
+			sourceTree = "<group>";
+		};
+		7BDB671545A5A71151944A1E /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				A5249DD7A1A4077D7ED7A50D /* RecordingIndicator.swift */,
+				8B5F1E80BB9F1A5850AA4D6B /* StatusBarController.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		7F796520F32912EA932AA314 = {
+			isa = PBXGroup;
+			children = (
+				86E633BEF8FF85DEBD1F8B18 /* Resources */,
+				FB2A780E486E8A882D4EE7A9 /* Sources */,
+				7FD5E2DDCC271340F3D0B31F /* Tests */,
+				E0F900CEA34CBB945A9D9F38 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7FD5E2DDCC271340F3D0B31F /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				0A54DD95FD72BC821F2A7630 /* AuraOverlayTests.swift */,
+				7C5ABCE3266838E858067FC7 /* CoreBehaviorTests.swift */,
+				DA1A96A948452018C07C314B /* PromptInputTests.swift */,
+				175496E7013EB43DD5222133 /* RecordingModeToggleTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		86E633BEF8FF85DEBD1F8B18 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				12BF566C6521F4AAAE534E15 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9DE23ED4D44EC2ECCA533B78 /* Analytics */ = {
+			isa = PBXGroup;
+			children = (
+				AACD786875E4CBA7FB36859B /* UsageAnalyticsStore.swift */,
+				2B2EA9C74CF4146CF1A598A9 /* UsageInsightsView.swift */,
+				C8C1CCD465385FD10D2620E1 /* UsageInsightsWindowController.swift */,
+			);
+			path = Analytics;
+			sourceTree = "<group>";
+		};
+		AB3A5BBF677112BF3BA518F1 /* OpenAI */ = {
+			isa = PBXGroup;
+			children = (
+				D9C63ED0C1A0393BC5AE4549 /* PromptPolishingService.swift */,
+				3AD76B326D95DB35DDF72F4C /* TranscriptionService.swift */,
+			);
+			path = OpenAI;
+			sourceTree = "<group>";
+		};
+		AD858D2A8B5A5821AABCB46E /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				83905AE43513BCAFA5227053 /* AudioRecorder.swift */,
+				F65871D34E9D7E283049A3B6 /* MediaPlaybackController.swift */,
+				23684F84A5E825E1A87BBD54 /* SoundFeedback.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		B7C8F626FAB9D2F66A9A7033 /* Permissions */ = {
+			isa = PBXGroup;
+			children = (
+				F053601ED4F253FB58821807 /* PermissionManager.swift */,
+			);
+			path = Permissions;
+			sourceTree = "<group>";
+		};
+		B95FA388F6881E1AA307DA40 /* Utilities */ = {
+			isa = PBXGroup;
+			children = (
+				A46C1F2CF4F36F304BEC3F10 /* Log.swift */,
+			);
+			path = Utilities;
+			sourceTree = "<group>";
+		};
+		C5A94D2F866BB72C2A5EDB4F /* Hotkey */ = {
+			isa = PBXGroup;
+			children = (
+				52A4E7F83F1B7C9819BC088A /* HotkeyManager.swift */,
+			);
+			path = Hotkey;
+			sourceTree = "<group>";
+		};
+		D2760AE5CC129D9DEE8B23F7 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				1092445B5C0E063B3FFDC3CE /* OnboardingView.swift */,
+				BD01D67E1EEAB6B1AC4F9A0F /* OnboardingWindowController.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		DE0184972CA052359AB5E1C9 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				4EEBDC2A38E6247762E700E5 /* AppSettings.swift */,
+				4FE7978528DE0605F0F11803 /* SettingsView.swift */,
+				887976C3413ACD4BDEC9D55B /* SettingsWindowController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		E0F900CEA34CBB945A9D9F38 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				931C419AF422BC456263EC36 /* AlphaVoiceInput.app */,
+				76621BAE681D183C37BE6554 /* AlphaVoiceInputTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E310C993BEC364E2B4CF8BC0 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				88C9AF087495D1AD45A6B39F /* KeychainService.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		EE1B2920F0689492FC3218F5 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				49BA6C5CE247B3CEDCF05BB8 /* AlphaVoiceInputApp.swift */,
+				E514B0378DA9276211BA9941 /* AppCoordinator.swift */,
+				90C25CFB948213DB7B933CE1 /* AppDelegate.swift */,
+				02422EECFF5D70BA400DFF35 /* ApplicationMenu.swift */,
+				8189891C879C15A950C76737 /* AppModel.swift */,
+				C5F7E1542D952231A60FEE79 /* AppWindowPresenter.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		FB2A780E486E8A882D4EE7A9 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				9DE23ED4D44EC2ECCA533B78 /* Analytics */,
+				EE1B2920F0689492FC3218F5 /* App */,
+				AD858D2A8B5A5821AABCB46E /* Audio */,
+				4474D30E92AF91E1903037A9 /* History */,
+				C5A94D2F866BB72C2A5EDB4F /* Hotkey */,
+				D2760AE5CC129D9DEE8B23F7 /* Onboarding */,
+				AB3A5BBF677112BF3BA518F1 /* OpenAI */,
+				B7C8F626FAB9D2F66A9A7033 /* Permissions */,
+				E310C993BEC364E2B4CF8BC0 /* Security */,
+				DE0184972CA052359AB5E1C9 /* Settings */,
+				516DADC3CCDA52974CC61C27 /* TextInsertion */,
+				7BDB671545A5A71151944A1E /* UI */,
+				B95FA388F6881E1AA307DA40 /* Utilities */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9E1BE8ED38A944B9DC154F49 /* AlphaVoiceInput */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1F350F89499EA7D09685FC6 /* Build configuration list for PBXNativeTarget "AlphaVoiceInput" */;
+			buildPhases = (
+				50E7482B6E8060EBE2EEE516 /* Sources */,
+				CB171ACDCD57FDDBB929B914 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AlphaVoiceInput;
+			packageProductDependencies = (
+			);
+			productName = AlphaVoiceInput;
+			productReference = 931C419AF422BC456263EC36 /* AlphaVoiceInput.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ABF0BC990688590E00287423 /* AlphaVoiceInputTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2B8CBAB5142D2CB488D7CE80 /* Build configuration list for PBXNativeTarget "AlphaVoiceInputTests" */;
+			buildPhases = (
+				ECB4E5C780D8E9E92065EC1B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B960867100368904B649F81C /* PBXTargetDependency */,
+			);
+			name = AlphaVoiceInputTests;
+			packageProductDependencies = (
+			);
+			productName = AlphaVoiceInputTests;
+			productReference = 76621BAE681D183C37BE6554 /* AlphaVoiceInputTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		16A11AD4429F706AFBB2740D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					9E1BE8ED38A944B9DC154F49 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					ABF0BC990688590E00287423 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 38FFFF72F9830F09E9C5DF1F /* Build configuration list for PBXProject "AlphaVoiceInput" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7F796520F32912EA932AA314;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E0F900CEA34CBB945A9D9F38 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9E1BE8ED38A944B9DC154F49 /* AlphaVoiceInput */,
+				ABF0BC990688590E00287423 /* AlphaVoiceInputTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CB171ACDCD57FDDBB929B914 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F0361D33DB7C662875FA022 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		50E7482B6E8060EBE2EEE516 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				97D7593D7108A25AEEE1572F /* AlphaVoiceInputApp.swift in Sources */,
+				1FB85AE73788C3E5C41A839F /* AppCoordinator.swift in Sources */,
+				D4403C1EF97A0E9C59C6B6A8 /* AppDelegate.swift in Sources */,
+				0CEA7DA5ED7F4D7EF79CB8DA /* AppModel.swift in Sources */,
+				D9C503A73C891B45E1CE2A2B /* AppSettings.swift in Sources */,
+				60343C19F4697FC9451A4A24 /* AppWindowPresenter.swift in Sources */,
+				2FFDA433568F22A286844F32 /* ApplicationMenu.swift in Sources */,
+				4DCA8662AD7638AFC9F78E4B /* AudioRecorder.swift in Sources */,
+				0FEDDD31572DF20A199F8A3D /* HotkeyManager.swift in Sources */,
+				87EC700C617E07FD30EE48AE /* KeychainService.swift in Sources */,
+				9780F4FB3DA461043F479E70 /* Log.swift in Sources */,
+				F74E381ACDE09F6617A7E283 /* MediaPlaybackController.swift in Sources */,
+				C92DDF9B683DE29E0EF21871 /* OnboardingView.swift in Sources */,
+				866FCFCCE9C12CCB3097E515 /* OnboardingWindowController.swift in Sources */,
+				5D97A2B29F6D59742DE2568E /* PermissionManager.swift in Sources */,
+				CF8464822D996F86ECC15E54 /* PromptPolishingService.swift in Sources */,
+				8C1A5B073916820C4CD1A62E /* RecordingIndicator.swift in Sources */,
+				9BB163B46CC34375EA9708F4 /* SettingsView.swift in Sources */,
+				D9A2F2314BAD7EF60EDB58D3 /* SettingsWindowController.swift in Sources */,
+				04784A99F277EB9B64D0FE9F /* SoundFeedback.swift in Sources */,
+				6C09523758E7ED83446E578D /* StatusBarController.swift in Sources */,
+				D3B05740145A7D0893120C4A /* TextInsertionService.swift in Sources */,
+				266E4BE932AF2D6CB7C81187 /* TranscriptionHistoryStore.swift in Sources */,
+				543DA1AD40F75D459B6E45CE /* TranscriptionHistoryView.swift in Sources */,
+				346E598AA5C283E885D54F58 /* TranscriptionHistoryWindowController.swift in Sources */,
+				B601DAC49D081C0F7717BD63 /* TranscriptionService.swift in Sources */,
+				8186C24318ECCC6FF893B3C7 /* UsageAnalyticsStore.swift in Sources */,
+				77E1956B5D4BF73C3F08F8A7 /* UsageInsightsView.swift in Sources */,
+				70FA7E0D6334BDFC69B455B9 /* UsageInsightsWindowController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ECB4E5C780D8E9E92065EC1B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B5BFC3D732436A34C2C40F1 /* AuraOverlayTests.swift in Sources */,
+				2E5A00CD6D6232FCCF1BD80F /* CoreBehaviorTests.swift in Sources */,
+				82948AD5CBD93F5AEB4F0B0D /* PromptInputTests.swift in Sources */,
+				51E1395E10BA62E0AB8DACDA /* RecordingModeToggleTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B960867100368904B649F81C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9E1BE8ED38A944B9DC154F49 /* AlphaVoiceInput */;
+			targetProxy = 10E3D0ADF2CD895C888A53A5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1B3FD5F2DED9DB2BDBFF3A08 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6A8EE39B3FDD44574E65027D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALPHA_APPLICATION_SUPPORT_DIRECTORY = "Alpha Voice Input";
+				ALPHA_DISPLAY_NAME = "Alpha Voice Input";
+				ALPHA_KEYCHAIN_SERVICE = com.local.OpenAIVoiceInput;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 7;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput;
+				PRODUCT_MODULE_NAME = AlphaVoiceInput;
+				PRODUCT_NAME = "Alpha Voice Input";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		87FB4658383B664832F5F7C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8B406D787B2118A27A0C935D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.AlphaVoiceInputTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input";
+			};
+			name = Debug;
+		};
+		972E4259D23DDC0639C7E71E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.AlphaVoiceInputTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Alpha Voice Input.app/Contents/MacOS/Alpha Voice Input";
+			};
+			name = Release;
+		};
+		9BB0F54A24E70500BB3905F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALPHA_APPLICATION_SUPPORT_DIRECTORY = "Alpha Voice Input Debug";
+				ALPHA_DISPLAY_NAME = "Alpha Voice Input Debug";
+				ALPHA_KEYCHAIN_SERVICE = com.local.OpenAIVoiceInput.debug;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 7;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.OpenAIVoiceInput.debug;
+				PRODUCT_MODULE_NAME = AlphaVoiceInput;
+				PRODUCT_NAME = "Alpha Voice Input";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2B8CBAB5142D2CB488D7CE80 /* Build configuration list for PBXNativeTarget "AlphaVoiceInputTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B406D787B2118A27A0C935D /* Debug */,
+				972E4259D23DDC0639C7E71E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		38FFFF72F9830F09E9C5DF1F /* Build configuration list for PBXProject "AlphaVoiceInput" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				87FB4658383B664832F5F7C8 /* Debug */,
+				1B3FD5F2DED9DB2BDBFF3A08 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B1F350F89499EA7D09685FC6 /* Build configuration list for PBXNativeTarget "AlphaVoiceInput" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BB0F54A24E70500BB3905F5 /* Debug */,
+				6A8EE39B3FDD44574E65027D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 16A11AD4429F706AFBB2740D /* Project object */;
+}

@@ -1,36 +1,37 @@
 # Contributing
 
-## Рабочий процесс
+Issues and small pull requests are welcome. For a larger change, please open an issue first.
 
-1. Обновите `main` и создайте ветку `feat/<short-name>`, `fix/<short-name>` или `chore/<short-name>`.
-2. Делайте небольшие осмысленные коммиты в imperative mood.
-3. Перед push выполните тесты и release-сборку.
-4. Откройте pull request, дождитесь зелёного CI и выполните squash merge.
-5. Удалите ветку после merge.
+## Setup
+
+You need Xcode 26. [XcodeGen](https://github.com/yonaskolb/XcodeGen) is needed only when you edit `project.yml` or add, move or remove files:
 
 ```bash
+brew install xcodegen
 xcodegen generate
-xcodebuild \
-  -project OpenAIVoiceInput.xcodeproj \
-  -scheme OpenAIVoiceInput \
-  -configuration Debug \
-  -destination "platform=macOS" \
-  -derivedDataPath build/TestDerivedData \
-  CODE_SIGNING_ALLOWED=NO \
-  test
-
-./scripts/package-release.sh
 ```
 
-## Релиз
+Commit the regenerated project together with the change.
 
-1. Обновите `MARKETING_VERSION` и `CURRENT_PROJECT_VERSION` в `project.yml`.
-2. Выполните тесты и объедините release PR в `main`.
-3. Создайте и отправьте matching tag, например `v1.1.0`.
-4. Workflow `Release` создаст GitHub Release и приложит universal ZIP и SHA-256 checksum.
+## Before you open a pull request
 
-## Privacy checklist
+```bash
+./scripts/lint.sh     # add --fix to reformat
+./scripts/test.sh
+```
 
-- Никогда не коммитьте OpenAI API keys, сертификаты, provisioning profiles, аудиозаписи или локальные файлы Application Support.
-- Новая аналитика должна оставаться локальной и не содержать текст диктовок, аудио, clipboard или имена файлов.
-- Изменения записи, глобальных hotkeys, Accessibility и вставки текста должны сопровождаться regression-тестами.
+- Changes to recording, shortcuts, permissions or text insertion need a regression test. Then try them by hand: tests cannot cover how other apps react.
+- Debug builds are signed ad hoc and have their own identity. macOS asks for their permissions separately, and asks again after a rebuild.
+- If you change a view, run `./scripts/screenshots.sh` and commit the new pictures. It needs `brew install ffmpeg webp`.
+
+## Privacy rules
+
+- Never commit API keys, certificates, recordings or files from Application Support.
+- Analytics stay on the Mac and never contain dictated text, audio, clipboard contents or file names.
+- Do not log dictated text or API response bodies.
+
+## Releasing
+
+1. Update `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, regenerate the project and move the notes in `CHANGELOG.md` under the new version.
+2. Merge to `main` and push a matching tag such as `v1.5.0`.
+3. The Release workflow checks the tag, runs the tests and publishes the ZIP with its checksum.

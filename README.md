@@ -1,141 +1,115 @@
-# Alpha Voice Input for macOS
+# Alpha Voice Input
 
 [![CI](https://github.com/rustam-mamedov/alpha-voice-input/actions/workflows/ci.yml/badge.svg)](https://github.com/rustam-mamedov/alpha-voice-input/actions/workflows/ci.yml)
 
-Нативная menu bar утилита с двумя способами записи: по умолчанию удерживайте **Fn + Shift** для push-to-talk либо нажмите **Fn + Control** один раз для hands-free записи и ещё раз для завершения. Оба глобальных сочетания можно поменять в Settings. Говорите по-русски, по-английски или смешанно — транскрипция вставится в исходное текстовое поле.
+A macOS menu bar app that types what you say into whatever app you are using. Hold a shortcut, speak, let go, and the text appears at the cursor in your editor, browser, chat or terminal. Transcription runs on OpenAI with your own API key.
 
-## Готовое приложение
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/overlay-dark.webp">
+    <img src="docs/images/overlay-light.webp" width="640" alt="The recording overlay: dictation starts, switches to Prompt input, then the text is transcribed, polished and inserted">
+  </picture>
+</p>
 
-Готовая стабильная копия устанавливается в `/Applications/Alpha Voice Input.app`. Локальный сборочный артефакт создаётся в `dist/Alpha Voice Input.app`.
+## What it does
 
-```bash
-open "/Applications/Alpha Voice Input.app"
-```
+- **Push-to-talk or hands-free.** Hold <kbd>fn</kbd> <kbd>⇧</kbd> while you speak, or tap <kbd>fn</kbd> <kbd>⌃</kbd> once and finish with <kbd>⏎</kbd>. <kbd>esc</kbd> cancels a hands-free recording. Both shortcuts can be changed.
+- **Dictation** keeps your wording. **Prompt input** adds a second step that rewrites rambling speech into a clear prompt for an AI assistant and keeps the original next to it. Tap <kbd>⌃</kbd> during a hands-free recording to switch between them.
+- **Works where simple text insertion fails:** web editors, terminals, and the terminals inside JetBrains IDEs, including full-screen command-line tools.
+- **Mixed Russian and English** in one sentence is kept as spoken, without translation. This is what the app was first built for, and the transcription prompt is written for it. Other languages may work but are not tuned.
+- **Searchable history** on your Mac. Text is saved before it is inserted, so it survives a crash of the target app.
+- **Usage Insights** without tracking: counts, durations and app names, computed and stored locally.
 
-Утилита не показывает Dock icon. Управление и Settings находятся под значком waveform в menu bar.
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.webp">
+        <img src="docs/images/history-light.webp" alt="Transcription History with a list of dictations and an editor">
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-insights-dark.webp">
+        <img src="docs/images/usage-insights-light.webp" alt="Usage Insights with success rate, time saved and top destinations">
+      </picture>
+    </td>
+  </tr>
+</table>
 
-Пункт **Transcription History…** (`⌥⌘H`, пока открыто menu bar меню) показывает локальную историю диктовок. В окне можно искать, редактировать, копировать и удалять записи. История сохраняется после успешной транскрипции ещё до вставки текста, поэтому результат не потеряется даже при ошибке целевого приложения.
+The pictures are drawn from the app's own views with invented data. [How to use every feature](docs/usage.md)
 
-## Первый запуск
+## Install
 
-При первом открытии Alpha показывает пятишаговый onboarding и сохраняет прогресс между перезапусками:
+You need macOS 14 or later and an [OpenAI API key](https://platform.openai.com/api-keys). OpenAI bills the usage to your account.
 
-1. Коротко знакомит с push-to-talk, hands-free и автоматической вставкой.
-2. Предлагает вставить и проверить личный OpenAI API key. Ключ хранится только в macOS Keychain.
-3. Проводит через три permission:
-   - **Microphone** — запись только во время активной диктовки;
-   - **Accessibility** — прямая вставка текста и запасной Cmd+V;
-   - **Input Monitoring** — глобальное отслеживание выбранных сочетаний.
-4. Объясняет push-to-talk, hands-free, Enter и Escape.
-5. Даёт выполнить первую настоящую диктовку прямо в тренировочном поле.
-
-После выдачи Accessibility/Input Monitoring macOS может потребовать полностью закрыть и снова открыть приложение. Onboarding продолжится с сохранённого шага. В menu bar всегда доступны **Getting Started…** и **Retry global shortcut**.
-
-Если macOS не показывает приложение в списке permission, нажмите **Request** в Settings, затем **Open Settings**. Локально собранное приложение подписано ad-hoc; не переносите его после выдачи permission, иначе macOS может попросить разрешение заново.
-
-## Использование
-
-1. Поставьте курсор в Telegram, Chrome, Safari, VS Code, Cursor, Slack, Notes или другое текстовое поле.
-2. Зажмите push-to-talk сочетание (по умолчанию Fn + Shift). Появится оверлей с текущим режимом (`Dictation` или `Prompt input`) и таймером записи, изменится menu bar icon.
-3. Говорите, продолжая удерживать сочетание.
-4. Отпустите сочетание. Появится `Transcribing…` (в Prompt input затем `Polishing prompt…`), а когда текст попадает в поле — `Inserted`. Следующую запись можно начинать, не дожидаясь, пока оверлей скроется. Если вставка через Cmd+V ещё восстанавливает clipboard, запись начнётся примерно через 0.35–0.7 секунды после появления `Inserted`: push-to-talk — если сочетание всё ещё удерживается, hands-free — сама (повторное hands-free сочетание отменяет ожидающий старт). Начинайте говорить, когда оверлей снова покажет запись.
-
-Для длинного текста один раз нажмите и отпустите hands-free сочетание (по умолчанию **Fn + Control**). Руки можно убрать с клавиатуры: запись продолжится, а оверлей покажет hands-free режим. Нажмите **Enter** или выбранное сочетание ещё раз, чтобы закончить и вставить текст. Завершающий Enter перехватывается и не отправляет прежнее содержимое поля; после вставки нажмите Enter ещё раз, если хотите отправить готовый текст.
-
-Во время hands-free записи **быстро нажмите и отпустите Control отдельно**, чтобы переключить текущую запись между **Dictation** и **Prompt input**. Повторный Control переключает обратно; оверлей сразу показывает выбранный режим. При завершении применяется последний выбранный режим. Сохранённый режим в Settings не меняется. Отпускание Fn + Control и сочетания вроде Control+C или Control-click не переключают режим.
-
-Во время hands-free записи нажмите **Escape**, чтобы полностью отменить сессию. Временное аудио удалится, запрос на транскрипцию не отправится, текст не вставится, а приостановленная музыка возобновится. Оверлей примерно на 1.8 секунды показывает **Canceled** с длительностью отменённой записи и нажатой клавишей, после чего скрывается; новую запись можно начать сразу. Вне активного hands-free режима Escape не перехватывается.
-
-Floating overlay оформлен в стиле **Aura**: тёмная капсула с живой сферой, которая реагирует на уровень микрофона, и вращающейся подсветкой края. Dictation окрашен в холодные голубые тона, Prompt input — в фиолетово-розовый спектр с искрами вокруг сферы. Переключатель справа показывает режим, а строка под капсулой — подсказки ⏎ / esc / ⌃ для hands-free или клавишу отпускания для push-to-talk. Обработка, успех и ошибки сохраняют тот же язык и цвет состояния; при включённом Reduce Motion вращение и пульсация останавливаются. Settings оформлены как компактный onboarding с визуальным статусом API key и всех permissions.
-
-Если в Settings включено **Pause background media while listening**, активное воспроизведение ставится на паузу перед записью и возобновляется после её завершения. Музыка, которая уже была на паузе, автоматически не запускается.
-
-Утилита запоминает приложение, активное в момент запуска диктовки, и возвращает фокус в него перед вставкой. Для обычных native-полей сначала используется Accessibility `AXSelectedText`; если приложение его не поддерживает, используется Cmd+V. Браузеры всегда получают настоящий foreground Cmd+V, потому что web-редакторы вроде ChatGPT могут принять Accessibility-запись визуально, но не обновить внутреннее DOM/React-состояние. Clipboard сохраняется перед вставкой и восстанавливается через 0.35–0.7 секунды после Cmd+V (0.7 секунды в браузерах и терминалах), когда `Inserted` уже показан, поэтому Cmd+V в этом промежутке вставит продиктованный текст ещё раз. Если пользователь сам изменил clipboard за это время, новое содержимое не перезаписывается.
-
-Для terminal apps (включая iTerm2, Terminal, Warp, Ghostty, Kitty и Alacritty), а также встроенных терминалов JetBrains IDE и Android Studio используется terminal-aware paste: приложение ждёт активации сохранённого окна и отправляет Cmd+V напрямую в его process ID. Это совместимо с интерактивными TUI, включая Claude Code; визуальная Accessibility-вставка, которую TUI не видит в своём внутреннем input state, не используется.
-
-### Глобальное сочетание
-
-В Settings → Voice Shortcuts сочетания для push-to-talk и hands-free записываются простым нажатием и применяются сразу, без перезапуска. Можно выбрать F-клавишу, клавишу с модификатором (например, ⌥ + Space) или сочетание минимум из двух модификаторов. Конфликтующие комбинации отклоняются; Enter и Escape зарезервированы для hands-free управления. Кнопка **Restore Defaults** возвращает Fn + Shift и Fn + Control.
-
-События сочетаний только из модификаторов не блокируются, поэтому клавиши не «залипают». Обычная клавиша в пользовательском сочетании перехватывается и не попадает в активное приложение.
-
-## Язык и модель
-
-По умолчанию включён **Auto-detect**. Приложение использует актуальную file transcription модель `gpt-transcribe` через `POST /v1/audio/transcriptions`. В Auto-detect не передаётся фиксированный `language` или `languages[]`, поэтому русский, английский и code-switching остаются исходными, без перевода. Нейтральный prompt отдельно запрещает translation и paraphrasing.
-
-Forced Russian и Forced English доступны только как необязательные language hints. Для смешанной речи оставляйте Auto-detect.
-
-Официальная документация: [File transcription](https://developers.openai.com/api/docs/guides/speech-to-text), [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe).
-
-## Prompt input
-
-В menu bar → **Default input mode → Prompt input** включается режим ввода промптов. Тот же переключатель есть в Settings под Voice Shortcuts. Выбор сохраняется после перезапуска и применяется со следующей записи для обоих сочетаний.
-
-После транскрипции Alpha отправляет только текущий текст в `gpt-4.1-mini` через [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses). Модель исправляет вероятные ошибки распознавания, грамматику и формулировки, сохраняя смысл, ограничения, технические термины и исходные языки. Она переписывает промпт, а не отвечает на него. Оверлей показывает **Polishing prompt…**. Экран, clipboard и предыдущая история в запрос не входят; `store: false` отключает сохранение ответа для последующего получения через API.
-
-Дополнительный запрос увеличивает время обработки и оплачивается тем же OpenAI API key. При ошибке, timeout или неполном ответе вставляется исходная транскрипция с уведомлением **Original text inserted**. В Transcription History записи отмечены **Prompt input**; пункт **Original transcription** позволяет посмотреть и скопировать исходный текст. История остаётся локальной, включая оригинал. Для обычного ввода выберите **Default input mode → Dictation**.
-
-## Dictation cleanup
-
-В Settings называется **Dictation cleanup**, по умолчанию выключен и применяется только в Dictation. В Prompt input используется отдельный шаг переписывания. При включении prompt разрешает только осторожную пунктуацию, пробелы и регистр, продолжая запрещать перевод, перефразирование и удаление технических терминов.
-
-## Usage Insights
-
-Пункт **Usage Insights…** в menu bar показывает локальную продуктовую аналитику: успешность диктовок, активные дни, длительность записи, end-to-end latency, hands-free share, приложения назначения, причины ошибок и примерную экономию времени.
-
-Аналитика не сохраняет текст диктовок, аудио, API key, clipboard или имена файлов и ничего не отправляет автоматически. Её можно отключить, удалить или экспортировать как privacy-safe JSON. Кнопка **Copy report for Codex** создаёт агрегированный Markdown-отчёт для продуктового анализа.
-
-## Тишина, privacy и ошибки
-
-- Записи короче 0.35 секунды или с пиковым уровнем не выше −42 dB не отправляются.
-- Запись ведётся только во время активной push-to-talk или hands-free диктовки.
-- Временный `.m4a` удаляется после успеха, ошибки или отмены.
-- Текст успешных транскрипций, время, длительность и имя целевого приложения сохраняются локально в `~/Library/Application Support/Alpha Voice Input/transcriptions.json`. Аудиозаписи в историю не попадают. История из прежнего каталога OpenAI Voice Input автоматически копируется при первом запуске новой версии.
-- API key не логируется и хранится в Keychain.
-- Обработаны network timeout/offline, 401/403, 413, 429, пустой ответ, denied permissions и недоступный target app.
-
-## Проверочные фразы
-
-- Русский: `Привет, как дела сегодня?`
-- English: `Please update the component and add a fallback.`
-- Mixed RU/EN: `Добавь новый endpoint в trading service и сделай retry через RabbitMQ.`
-- Mixed EN/RU: `Please update этот компонент and add a fallback для API request.`
-
-## Сборка и тесты
-
-Требования: macOS 14+, полный Xcode и XcodeGen.
+**Build it yourself.** This needs Xcode 26 and nothing else:
 
 ```bash
-brew install xcodegen
-cd OpenAIVoiceInput
+git clone https://github.com/rustam-mamedov/alpha-voice-input.git
+cd alpha-voice-input
 ./scripts/build.sh
 ```
 
-Unit tests:
+Move `dist/Alpha Voice Input.app` to `/Applications` and open it. A short setup asks for the API key and three permissions: Microphone, Accessibility (to insert text) and Input Monitoring (to notice the shortcuts).
 
-```bash
-xcodebuild \
-  -project OpenAIVoiceInput.xcodeproj \
-  -scheme OpenAIVoiceInput \
-  -configuration Debug \
-  -derivedDataPath build/TestDerivedData \
-  CODE_SIGN_IDENTITY=- \
-  test
+**Or download the ZIP** from [Releases](https://github.com/rustam-mamedov/alpha-voice-input/releases). It is a universal build, but it is signed ad hoc and **not notarised by Apple**, so macOS blocks the first launch. Read [what that means and how to open it](docs/distribution.md) before you decide to trust it.
+
+## Privacy
+
+| Data | Where it goes |
+| --- | --- |
+| Recording | Sent to OpenAI for transcription. The local file is deleted afterwards, whether that worked or not. |
+| Transcribed text | Saved in the local history. In Prompt input, also sent to OpenAI once for rewriting. |
+| Usage statistics | Stay on this Mac. They contain app names and timings, never text, and can be turned off. |
+| API key | macOS Keychain. |
+
+The app has no server of its own, no telemetry and no crash reporting. It contacts only `api.openai.com`. It never records outside a session you start, and it does not send the clipboard, the screen or earlier dictations. History is a plain JSON file, not encrypted by the app. What OpenAI keeps is described in its [data controls](https://developers.openai.com/api/docs/guides/your-data).
+
+## How it works
+
+```mermaid
+flowchart LR
+    keys["HotkeyManager<br/>global event tap"] --> coordinator["AppCoordinator<br/>one session at a time"]
+    coordinator --> recorder["AudioRecorder<br/>temporary .m4a"]
+    recorder --> transcription["TranscriptionService<br/>OpenAI"]
+    transcription --> history[("Local history")]
+    history -->|Dictation| insertion["TextInsertionService<br/>Accessibility or ⌘V"]
+    history -->|Prompt input| polishing["PromptPolishingService<br/>OpenAI"]
+    polishing --> insertion
+    insertion --> app["App you were in"]
 ```
 
-Создать готовый ZIP для передачи:
+About 7,000 lines of Swift 6 with strict concurrency checking, SwiftUI for the views, AppKit where macOS requires it, and no third-party packages.
+
+A few problems that turned out to be interesting:
+
+- **There is no single way to insert text.** Accessibility works for native fields. Web editors accept that write on screen but never tell their JavaScript about it, so browsers get a real <kbd>⌘</kbd><kbd>V</kbd>. Terminals get the key press sent straight to their process. [`TextInsertionService`](Sources/TextInsertion/TextInsertionService.swift) picks the strategy per app, and refuses to paste if the wrong app is in front.
+- **The clipboard is borrowed.** Every item and type is saved before a paste and put back after it, unless you copied something in the meantime. The temporary text stays out of Universal Clipboard and carries the [markers](http://nspasteboard.org) that clipboard managers use to skip it.
+- **A shortcut can lose its key-up.** macOS disables an event tap that responds slowly, and a missed release would leave the microphone on. [`HotkeyManager`](Sources/Hotkey/HotkeyManager.swift) does its work after the callback returns and checks the physical keyboard after every interruption. A lone Control tap is told apart from <kbd>⌃</kbd><kbd>C</kbd> or a Control-click by a small state machine, [`ControlTapGesture`](Sources/Hotkey/ControlTapGesture.swift).
+- **Cancelling must win every race.** All state of a recording lives in one `Session` value in [`AppCoordinator`](Sources/App/AppCoordinator.swift). Releasing the key while the microphone is still starting, cancelling that start, and pressing the shortcut while the clipboard is being restored each have a defined result and a test.
+- **A damaged file must not erase history.** [`JSONFileStore`](Sources/Utilities/JSONFileStore.swift) sets an unreadable file aside instead of replacing it with an empty one.
+- **Screenshots come from the test target.** [`LayerRenderer`](Tests/Screenshots/LayerRenderer.swift) draws the live overlay, with its blurs and animations, into a Metal texture off screen. No screen recording permission is needed.
+
+## Development
 
 ```bash
-./scripts/package-release.sh
+./scripts/test.sh          # unit tests
+./scripts/lint.sh          # formatting, with the swift-format from Xcode
+./scripts/screenshots.sh   # redraw docs/images
 ```
 
-## Git workflow и CI/CD
+The tests cover shortcuts, session races, insertion and clipboard rules, network errors and retries, response parsing and storage. They use stubs: no network, microphone or permissions. Debug builds have their own bundle identifier, settings, history and Keychain item, so development never touches an installed copy. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- `main` — стабильная ветка; изменения вносятся через короткие feature/fix-ветки и pull request.
-- GitHub Actions запускает полный набор unit-тестов и собирает universal macOS ZIP для каждого push в `main` и ручного запуска.
-- Последний CI-билд доступен в **Actions → CI → Artifacts**.
-- Тег вида `v1.0.0` создаёт GitHub Release с ZIP и SHA-256 checksum. Версия тега должна совпадать с `MARKETING_VERSION` в `project.yml`.
-- `build/`, `dist/`, пользовательские настройки Xcode, сертификаты и секреты не коммитятся.
+## Limitations
 
-Подробности: [CONTRIBUTING.md](CONTRIBUTING.md).
+- OpenAI only, and it needs a network connection. There is no offline mode.
+- A recording is deleted even if its transcription fails, so the words are lost. Short network failures are retried first.
+- One recording can be at most 25 MB, about 50 minutes. The app does not warn you before that.
+- After a paste, the app cannot know whether the target accepted the text. History has a copy.
+- <kbd>⌘</kbd><kbd>V</kbd> is sent as a physical key, so pasting can fail on layouts that move V, such as Dvorak.
+- Pausing background media works only up to macOS 15.3. Later versions hide playback from third-party apps.
+
+## License
+
+[MIT](LICENSE). Not affiliated with OpenAI.

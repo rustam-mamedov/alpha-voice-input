@@ -1,14 +1,9 @@
-## Что изменилось
+## What changes for the user
 
-<!-- Коротко опишите пользовательский результат. -->
+<!-- One or two sentences. Add a screenshot for visual changes. -->
 
-## Проверка
+## Checks
 
-- [ ] Unit-тесты проходят локально
-- [ ] Release-сборка создаётся
-- [ ] Проверен основной пользовательский сценарий
-- [ ] Изменения не сохраняют API keys, аудио, текст диктовок или другие чувствительные данные
-
-## Скриншоты
-
-<!-- Добавьте для визуальных изменений. -->
+- [ ] `./scripts/lint.sh` and `./scripts/test.sh` pass
+- [ ] Tried by hand in the apps it affects
+- [ ] No API keys, recordings or dictated text in the code, logs or analytics

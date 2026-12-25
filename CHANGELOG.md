@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 - not released yet
+## 1.5.0 - 2026-12-25
 
 ### Changed
 

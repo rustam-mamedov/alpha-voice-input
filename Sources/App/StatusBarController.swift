@@ -71,7 +71,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(status)
         menu.addItem(.separator())
 
-        let modeItem = NSMenuItem(title: "Default input mode: \(settings.inputMode.title)", action: nil, keyEquivalent: "")
+        let modeItem = NSMenuItem(
+            title: "Default input mode: \(settings.inputMode.title)", action: nil, keyEquivalent: "")
         let modeMenu = NSMenu()
         for (index, mode) in InputMode.allCases.enumerated() {
             let option = NSMenuItem(title: mode.title, action: #selector(selectInputMode(_:)), keyEquivalent: "")
@@ -104,7 +105,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         )
         handsFree.isEnabled = false
         menu.addItem(handsFree)
-        let modeHint = NSMenuItem(title: "Hands-free: tap Control to switch this recording's mode", action: nil, keyEquivalent: "")
+        let modeHint = NSMenuItem(
+            title: "Hands-free: tap Control to switch this recording's mode", action: nil, keyEquivalent: "")
         modeHint.isEnabled = false
         menu.addItem(modeHint)
 

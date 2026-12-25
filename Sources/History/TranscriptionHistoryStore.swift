@@ -86,7 +86,8 @@ final class TranscriptionHistoryStore: ObservableObject {
 
     func completePromptProcessing(id: UUID, text: String, polishingFailed: Bool) {
         guard let index = entries.firstIndex(where: { $0.id == id }),
-              entries[index].inputMode == .promptInput else { return }
+            entries[index].inputMode == .promptInput
+        else { return }
         // Keep any edit saved while the network request was running.
         if entries[index].updatedAt == nil {
             entries[index].text = text
@@ -98,8 +99,9 @@ final class TranscriptionHistoryStore: ObservableObject {
     func update(id: UUID, text: String) {
         let cleanText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanText.isEmpty,
-              let index = entries.firstIndex(where: { $0.id == id }),
-              entries[index].text != cleanText else { return }
+            let index = entries.firstIndex(where: { $0.id == id }),
+            entries[index].text != cleanText
+        else { return }
         entries[index].text = cleanText
         entries[index].updatedAt = Date()
         persist()

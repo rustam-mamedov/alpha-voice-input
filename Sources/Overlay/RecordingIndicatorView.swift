@@ -82,7 +82,8 @@ struct AuraCapsule: View {
             Capsule()
                 .inset(by: 1.5)
                 .strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.09), .white.opacity(0)], startPoint: .top, endPoint: .center),
+                    LinearGradient(
+                        colors: [.white.opacity(0.09), .white.opacity(0)], startPoint: .top, endPoint: .center),
                     lineWidth: 1
                 )
         }
@@ -108,7 +109,9 @@ struct AuraCapsule: View {
         } else if animates {
             BreathingGlow(content: shape, range: palette.glowOpacity, period: palette.breathPeriod)
         } else {
-            shape.opacity(palette.glowOpacity.lowerBound + (palette.glowOpacity.upperBound - palette.glowOpacity.lowerBound) * 0.4)
+            shape.opacity(
+                palette.glowOpacity.lowerBound + (palette.glowOpacity.upperBound - palette.glowOpacity.lowerBound) * 0.4
+            )
         }
     }
 
@@ -194,7 +197,8 @@ struct AuraCapsule: View {
                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .center))
+                        .fill(
+                            LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .center))
                 )
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.12)))
         case .none:

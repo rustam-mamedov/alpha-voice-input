@@ -43,12 +43,13 @@ struct AuraOrb: View {
 
     private func core(time: TimeInterval) -> some View {
         ZStack {
-            Circle().fill(RadialGradient(
-                gradient: Gradient(stops: palette.orb),
-                center: palette.orbCenter,
-                startRadius: 0,
-                endRadius: AuraMetrics.orbDiameter
-            ))
+            Circle().fill(
+                RadialGradient(
+                    gradient: Gradient(stops: palette.orb),
+                    center: palette.orbCenter,
+                    startRadius: 0,
+                    endRadius: AuraMetrics.orbDiameter
+                ))
             if let swirl = palette.swirl {
                 AngularGradient(colors: swirl, center: .center)
                     .frame(width: 88, height: 88)
@@ -62,12 +63,13 @@ struct AuraOrb: View {
             // Glyphs swap instantly: a crossfade would freeze the outgoing spinner once the clock pauses.
             glyphView(time: time)
                 .transaction { $0.animation = nil }
-            Circle().fill(RadialGradient(
-                colors: [.white.opacity(0.6), .white.opacity(0)],
-                center: UnitPoint(x: 0.3, y: 0.22),
-                startRadius: 0,
-                endRadius: 17
-            ))
+            Circle().fill(
+                RadialGradient(
+                    colors: [.white.opacity(0.6), .white.opacity(0)],
+                    center: UnitPoint(x: 0.3, y: 0.22),
+                    startRadius: 0,
+                    endRadius: 17
+                ))
         }
         .frame(width: AuraMetrics.orbDiameter, height: AuraMetrics.orbDiameter)
         .compositingGroup()
@@ -134,7 +136,8 @@ struct AuraOrb: View {
         .transaction { $0.animation = nil }
     }
 
-    private func sparkle(size: CGFloat, color: Color, at point: CGPoint, phase: Double, time: TimeInterval) -> some View {
+    private func sparkle(size: CGFloat, color: Color, at point: CGPoint, phase: Double, time: TimeInterval) -> some View
+    {
         let twinkle = animates ? wave(time, period: 1.6, offset: phase) : 1
         return SparkleShape()
             .fill(color)
@@ -153,7 +156,10 @@ struct CanceledOrb: View {
     var body: some View {
         let isSettled = settled || reduceMotion
         Circle()
-            .fill(RadialGradient(gradient: Gradient(stops: palette.orb), center: palette.orbCenter, startRadius: 0, endRadius: 40))
+            .fill(
+                RadialGradient(
+                    gradient: Gradient(stops: palette.orb), center: palette.orbCenter, startRadius: 0, endRadius: 40)
+            )
             .overlay(Circle().strokeBorder(.white.opacity(0.09), lineWidth: 1))
             .overlay(
                 Image(systemName: "xmark")

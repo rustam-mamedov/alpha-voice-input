@@ -9,7 +9,7 @@ struct ControlTapGesture {
     static let mouseEventTypes: [CGEventType] = [
         .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
         .otherMouseDown, .otherMouseUp, .leftMouseDragged, .rightMouseDragged,
-        .otherMouseDragged, .scrollWheel
+        .otherMouseDragged, .scrollWheel,
     ]
 
     private var previousModifiers: ShortcutModifiers = []
@@ -39,7 +39,10 @@ struct ControlTapGesture {
         case .otherMouseUp: heldMouseButtons.remove(max(2, mouseButton))
         default: break
         }
-        guard enabled else { invalidate(); return false }
+        guard enabled else {
+            invalidate()
+            return false
+        }
 
         if type == .flagsChanged {
             if let candidate {
@@ -50,7 +53,8 @@ struct ControlTapGesture {
                     && duration >= 0 && duration <= Self.maximumDuration
             }
             if previous.isEmpty && modifiers == .control && Self.controlKeyCodes.contains(keyCode)
-                && heldKeys.isEmpty && heldMouseButtons.isEmpty {
+                && heldKeys.isEmpty && heldMouseButtons.isEmpty
+            {
                 candidate = (keyCode, time)
             }
         } else if type == .keyDown || type == .keyUp || Self.mouseEventTypes.contains(type) {

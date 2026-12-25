@@ -154,10 +154,11 @@ final class ShortcutCaptureNSView: NSView {
             122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
             98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
             105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18",
-            80: "F19", 90: "F20"
+            80: "F19", 90: "F20",
         ]
         if let name = names[event.keyCode] { return name }
-        let characters = event.charactersIgnoringModifiers?
+        let characters =
+            event.charactersIgnoringModifiers?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased() ?? ""
         return characters.isEmpty ? "Key \(event.keyCode)" : characters

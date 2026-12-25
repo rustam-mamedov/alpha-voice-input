@@ -105,14 +105,16 @@ struct SettingsView: View {
             Spacer()
 
             VStack(spacing: 5) {
-                Text("\(settings.pushToTalkShortcut.compactDisplayString)  /  \(settings.handsFreeShortcut.compactDisplayString)")
-                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .frame(width: 142, height: 45)
-                    .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
-                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(0.20)))
-                    .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                Text(
+                    "\(settings.pushToTalkShortcut.compactDisplayString)  /  \(settings.handsFreeShortcut.compactDisplayString)"
+                )
+                .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .frame(width: 142, height: 45)
+                .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(0.20)))
+                .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
                 Text("HOLD  /  HANDS-FREE")
                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
@@ -166,12 +168,14 @@ struct SettingsView: View {
                 Image(systemName: shortcutMessageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(shortcutMessageIsError ? .orange : .green)
                     .opacity(shortcutMessage.isEmpty ? 0 : 1)
-                Text(shortcutMessage.isEmpty
-                     ? "Use an F-key, a key plus a modifier, or two modifier keys together."
-                     : shortcutMessage)
-                    .font(.caption)
-                    .foregroundStyle(shortcutMessage.isEmpty ? .tertiary : .secondary)
-                    .animation(.easeOut(duration: 0.18), value: shortcutMessage)
+                Text(
+                    shortcutMessage.isEmpty
+                        ? "Use an F-key, a key plus a modifier, or two modifier keys together."
+                        : shortcutMessage
+                )
+                .font(.caption)
+                .foregroundStyle(shortcutMessage.isEmpty ? .tertiary : .secondary)
+                .animation(.easeOut(duration: 0.18), value: shortcutMessage)
                 Spacer()
                 Button("Restore Defaults") {
                     settings.restoreDefaultShortcuts()
@@ -279,19 +283,26 @@ struct SettingsView: View {
             Toggle("Dictation cleanup", isOn: $settings.smartCleanup)
                 .disabled(settings.inputMode == .promptInput)
             Toggle("Start & stop sounds", isOn: $settings.soundsEnabled)
-            Toggle("Pause background media while listening", isOn: MediaPlaybackController.isSupportedBySystem
-                ? $settings.pauseMediaDuringRecording : .constant(false))
-                .disabled(!MediaPlaybackController.isSupportedBySystem)
-            Text(settings.inputMode == .promptInput
-                 ? "Prompt input uses its own rewriting step. Dictation cleanup is saved for Dictation mode."
-                 : "Cleanup only adjusts punctuation and spacing. It never translates or paraphrases.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-            Text(MediaPlaybackController.isSupportedBySystem
-                 ? "Now Playing resumes only when this app paused it."
-                 : "macOS 15.4 and later do not let apps pause media in other apps.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            Toggle(
+                "Pause background media while listening",
+                isOn: MediaPlaybackController.isSupportedBySystem
+                    ? $settings.pauseMediaDuringRecording : .constant(false)
+            )
+            .disabled(!MediaPlaybackController.isSupportedBySystem)
+            Text(
+                settings.inputMode == .promptInput
+                    ? "Prompt input uses its own rewriting step. Dictation cleanup is saved for Dictation mode."
+                    : "Cleanup only adjusts punctuation and spacing. It never translates or paraphrases."
+            )
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+            Text(
+                MediaPlaybackController.isSupportedBySystem
+                    ? "Now Playing resumes only when this app paused it."
+                    : "macOS 15.4 and later do not let apps pause media in other apps."
+            )
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -310,13 +321,17 @@ struct SettingsView: View {
             Text("Applies to your next recording, with either shortcut. You can also switch from the menu bar.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
-            Text("During hands-free listening, tap Control alone to switch mode for that recording. Your saved default stays unchanged.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                "During hands-free listening, tap Control alone to switch mode for that recording. Your saved default stays unchanged."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
             if settings.inputMode == .promptInput {
-                Text("Uses an additional OpenAI request with your API key, which adds processing time and API usage. Only this transcription is sent; screen content and history are not included. If polishing fails, the original text is inserted.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "Uses an additional OpenAI request with your API key, which adds processing time and API usage. Only this transcription is sent; screen content and history are not included. If polishing fails, the original text is inserted."
+                )
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -340,10 +355,12 @@ struct SettingsView: View {
                 .disabled(isTestingKey || apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                 if !keyStatus.isEmpty {
-                    Label(keyStatus, systemImage: keyStatus == "Connected" ? "checkmark.circle.fill" : "info.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(keyStatus == "Connected" ? .green : .secondary)
-                        .transition(.opacity.combined(with: .move(edge: .leading)))
+                    Label(
+                        keyStatus, systemImage: keyStatus == "Connected" ? "checkmark.circle.fill" : "info.circle.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(keyStatus == "Connected" ? .green : .secondary)
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
                 }
                 Spacer()
                 Label("macOS Keychain", systemImage: "lock.fill")
@@ -380,9 +397,11 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Local usage analytics", isOn: $settings.usageAnalyticsEnabled)
                         .font(.headline)
-                    Text("Tracks outcomes, modes, timing, destination apps, and feature usage. Never stores dictated text, audio, API keys, clipboard contents, or file names.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        "Tracks outcomes, modes, timing, destination apps, and feature usage. Never stores dictated text, audio, API keys, clipboard contents, or file names."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("View Insights…", action: onOpenUsageInsights)

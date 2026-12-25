@@ -1,5 +1,6 @@
 import CoreGraphics
 import XCTest
+
 @testable import AlphaVoiceInput
 
 @MainActor
@@ -8,21 +9,25 @@ final class HotkeyManagerTests: XCTestCase {
         var gesture = ControlTapGesture()
         for (index, key) in [Int64(59), 59, 62, 62].enumerated() {
             let time = Double(index)
-            XCTAssertFalse(gesture.handle(type: .flagsChanged, keyCode: key, flags: .maskControl, time: time, enabled: true))
-            XCTAssertTrue(gesture.handle(type: .flagsChanged, keyCode: key, flags: [], time: time + 0.15, enabled: true))
+            XCTAssertFalse(
+                gesture.handle(type: .flagsChanged, keyCode: key, flags: .maskControl, time: time, enabled: true))
+            XCTAssertTrue(
+                gesture.handle(type: .flagsChanged, keyCode: key, flags: [], time: time + 0.15, enabled: true))
         }
     }
 
     func testOtherModifiersKeysAndMouseGesturesCancelTap() {
-        let interruptions: [(CGEventType, Int64, CGEventFlags)] = [
-            (.keyDown, 8, .maskControl), (.keyUp, 8, .maskControl),
-            (.flagsChanged, 56, [.maskControl, .maskShift]),
-            (.flagsChanged, 63, [.maskControl, .maskSecondaryFn]),
-            (.flagsChanged, 62, .maskControl)
-        ] + ControlTapGesture.mouseEventTypes.map { ($0, Int64(0), CGEventFlags.maskControl) }
+        let interruptions: [(CGEventType, Int64, CGEventFlags)] =
+            [
+                (.keyDown, 8, .maskControl), (.keyUp, 8, .maskControl),
+                (.flagsChanged, 56, [.maskControl, .maskShift]),
+                (.flagsChanged, 63, [.maskControl, .maskSecondaryFn]),
+                (.flagsChanged, 62, .maskControl),
+            ] + ControlTapGesture.mouseEventTypes.map { ($0, Int64(0), CGEventFlags.maskControl) }
         for (type, key, flags) in interruptions {
             var gesture = ControlTapGesture()
-            XCTAssertFalse(gesture.handle(type: .flagsChanged, keyCode: 59, flags: .maskControl, time: 0, enabled: true))
+            XCTAssertFalse(
+                gesture.handle(type: .flagsChanged, keyCode: 59, flags: .maskControl, time: 0, enabled: true))
             XCTAssertFalse(gesture.handle(type: type, keyCode: key, flags: flags, time: 0.1, enabled: true))
             XCTAssertFalse(gesture.handle(type: .flagsChanged, keyCode: 59, flags: [], time: 0.2, enabled: true))
             let release: CGEventType?
@@ -37,7 +42,8 @@ final class HotkeyManagerTests: XCTestCase {
                 XCTAssertFalse(gesture.handle(type: release, keyCode: key, flags: [], time: 0.3, enabled: true))
             }
             // The next genuine tap should still work after an interrupted gesture.
-            XCTAssertFalse(gesture.handle(type: .flagsChanged, keyCode: 59, flags: .maskControl, time: 1, enabled: true))
+            XCTAssertFalse(
+                gesture.handle(type: .flagsChanged, keyCode: 59, flags: .maskControl, time: 1, enabled: true))
             XCTAssertTrue(gesture.handle(type: .flagsChanged, keyCode: 59, flags: [], time: 1.1, enabled: true))
         }
     }
@@ -57,7 +63,10 @@ final class HotkeyManagerTests: XCTestCase {
             let manager = HotkeyManager()
             var starts = 0
             var modeToggles = 0
-            manager.onHandsFreeToggle = { starts += 1; manager.controlTapSwitchesInputMode = true }
+            manager.onHandsFreeToggle = {
+                starts += 1
+                manager.controlTapSwitchesInputMode = true
+            }
             manager.onInputModeToggle = { modeToggles += 1 }
             XCTAssertTrue(route(manager, .flagsChanged, 63, .maskSecondaryFn, 0))
             XCTAssertTrue(route(manager, .flagsChanged, 59, [.maskSecondaryFn, .maskControl], 0.1))
@@ -114,7 +123,7 @@ final class HotkeyManagerTests: XCTestCase {
             (.keyDown, .keyUp, 8),
             (.leftMouseDown, .leftMouseUp, 0),
             (.rightMouseDown, .rightMouseUp, 0),
-            (.otherMouseDown, .otherMouseUp, 0)
+            (.otherMouseDown, .otherMouseUp, 0),
         ]
         for initiallyListening in [false, true] {
             for (down, up, key) in heldInputs {
@@ -217,7 +226,10 @@ final class HotkeyManagerTests: XCTestCase {
         manager.handsFreeShortcut = HotkeyShortcut(modifiers: [.control], keyCode: 2, keyLabel: "D")
         var starts = 0
         var toggles = 0
-        manager.onHandsFreeToggle = { starts += 1; manager.controlTapSwitchesInputMode = true }
+        manager.onHandsFreeToggle = {
+            starts += 1
+            manager.controlTapSwitchesInputMode = true
+        }
         manager.onInputModeToggle = { toggles += 1 }
         _ = route(manager, .flagsChanged, 59, .maskControl, 0)
         XCTAssertFalse(route(manager, .keyDown, 2, .maskControl, 0.1))
@@ -279,7 +291,7 @@ final class HotkeyManagerTests: XCTestCase {
         for interruption in [
             { (manager: HotkeyManager) in manager.stop() },
             { $0.isSuspended = true },
-            { $0.pushToTalkShortcut = HotkeyShortcut(modifiers: [.option, .command]) }
+            { $0.pushToTalkShortcut = HotkeyShortcut(modifiers: [.option, .command]) },
         ] {
             let manager = HotkeyManager()
             var releases = 0
@@ -322,7 +334,9 @@ final class HotkeyManagerTests: XCTestCase {
     }
 
     @discardableResult
-    private func route(_ manager: HotkeyManager, _ type: CGEventType, _ key: Int64, _ flags: CGEventFlags, _ time: TimeInterval) -> Bool {
+    private func route(
+        _ manager: HotkeyManager, _ type: CGEventType, _ key: Int64, _ flags: CGEventFlags, _ time: TimeInterval
+    ) -> Bool {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: type != .keyUp)!
         event.flags = flags
         event.timestamp = UInt64(time * 1_000_000_000)

@@ -71,7 +71,9 @@ final class AppModel: ObservableObject {
     nonisolated static let canceledDisplayDuration: TimeInterval = 1.8
 
     /// How much longer an outcome stays up after already showing for `elapsed`, never more than `duration`.
-    nonisolated static func remainingDisplayTime(_ duration: TimeInterval, shownFor elapsed: TimeInterval) -> TimeInterval {
+    nonisolated static func remainingDisplayTime(_ duration: TimeInterval, shownFor elapsed: TimeInterval)
+        -> TimeInterval
+    {
         min(duration, max(0, duration - elapsed))
     }
 

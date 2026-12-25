@@ -87,11 +87,13 @@ struct AuraPresentation: Equatable {
                 hints = [
                     Hint(key: "⏎", label: isPrompt ? "Polish & insert" : "Insert"),
                     Hint(key: "esc", label: "Cancel"),
-                    Hint(key: "⌃", label: isPrompt ? "Back to Dictation" : "Switch to Prompt", isModeSwitch: true)
+                    Hint(key: "⌃", label: isPrompt ? "Back to Dictation" : "Switch to Prompt", isModeSwitch: true),
                 ]
             } else {
                 accessory = .modeBadge
-                hints = [Hint(key: pushToTalkShortcut, label: isPrompt ? "Release to polish & insert" : "Release to insert")]
+                hints = [
+                    Hint(key: pushToTalkShortcut, label: isPrompt ? "Release to polish & insert" : "Release to insert")
+                ]
             }
         case .transcribing:
             tone = sessionTone

@@ -25,7 +25,7 @@ struct OnboardingView: View {
         ("Connect OpenAI", "key.fill"),
         ("Enable access", "checkmark.shield.fill"),
         ("Learn the flow", "keyboard.fill"),
-        ("Try it live", "waveform.badge.mic")
+        ("Try it live", "waveform.badge.mic"),
     ]
 
     var body: some View {
@@ -118,7 +118,10 @@ struct OnboardingView: View {
                             .foregroundStyle(stepColor(for: index))
 
                             Label(step.0, systemImage: step.1)
-                                .font(.system(size: 12.5, weight: index == flow.step ? .semibold : .medium, design: .rounded))
+                                .font(
+                                    .system(
+                                        size: 12.5, weight: index == flow.step ? .semibold : .medium, design: .rounded)
+                                )
                                 .foregroundStyle(index == flow.step ? .white : .white.opacity(0.48))
                         }
                     }
@@ -181,11 +184,13 @@ struct OnboardingView: View {
             VStack(spacing: 8) {
                 Text("Stop typing. Start talking.")
                     .font(.system(size: 31, weight: .bold, design: .rounded))
-                Text("Alpha turns natural speech into clean text in any app —\neditors, browsers, chats, and even terminal AI tools.")
-                    .font(.system(size: 14.5, weight: .medium, design: .rounded))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
+                Text(
+                    "Alpha turns natural speech into clean text in any app —\neditors, browsers, chats, and even terminal AI tools."
+                )
+                .font(.system(size: 14.5, weight: .medium, design: .rounded))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .lineSpacing(3)
             }
 
             HStack(spacing: 12) {
@@ -250,10 +255,13 @@ struct OnboardingView: View {
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08)))
 
-            Label("API usage is billed separately by OpenAI. A card or API credits may be required.", systemImage: "info.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
+            Label(
+                "API usage is billed separately by OpenAI. A card or API credits may be required.",
+                systemImage: "info.circle.fill"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
             Spacer()
         }
         .padding(30)
@@ -276,13 +284,15 @@ struct OnboardingView: View {
                 )
                 Divider().padding(.leading, 53)
                 onboardingPermissionRow(
-                    "Accessibility", "Returns text to the field you were using", "accessibility", permissions.accessibility,
+                    "Accessibility", "Returns text to the field you were using", "accessibility",
+                    permissions.accessibility,
                     request: permissions.requestAccessibility,
                     openSettings: permissions.openAccessibilitySettings
                 )
                 Divider().padding(.leading, 53)
                 onboardingPermissionRow(
-                    "Input Monitoring", "Detects your shortcuts everywhere", "keyboard.badge.eye", permissions.inputMonitoring,
+                    "Input Monitoring", "Detects your shortcuts everywhere", "keyboard.badge.eye",
+                    permissions.inputMonitoring,
                     request: permissions.requestInputMonitoring,
                     openSettings: permissions.openInputMonitoringSettings
                 )
@@ -305,9 +315,11 @@ struct OnboardingView: View {
                 .foregroundStyle(permissionsReady ? .green : .secondary)
             }
 
-            Text("If a switch is already on but still shows orange, quit Alpha and open it again — this guide will continue from here.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            Text(
+                "If a switch is already on but still shows orange, quit Alpha and open it again — this guide will continue from here."
+            )
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
             Spacer()
         }
         .padding(30)
@@ -349,9 +361,11 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Label("Dictation or Prompt input", systemImage: "text.bubble")
                     .font(.caption.weight(.semibold))
-                Text("Choose Input mode from the menu bar or Settings. Dictation preserves your wording; Prompt input adds an OpenAI request to polish spoken instructions into a clear prompt. Both use the same shortcuts.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "Choose Input mode from the menu bar or Settings. Dictation preserves your wording; Prompt input adds an OpenAI request to polish spoken instructions into a clear prompt. Both use the same shortcuts."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
         }
@@ -391,7 +405,8 @@ struct OnboardingView: View {
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
             .overlay {
                 RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(practiceSucceeded ? Color.green.opacity(0.45) : Color.cyan.opacity(0.22), lineWidth: 1.5)
+                    .strokeBorder(
+                        practiceSucceeded ? Color.green.opacity(0.45) : Color.cyan.opacity(0.22), lineWidth: 1.5)
             }
             .shadow(color: (practiceSucceeded ? Color.green : Color.cyan).opacity(0.08), radius: 18, y: 6)
 

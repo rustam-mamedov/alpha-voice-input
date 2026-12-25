@@ -21,17 +21,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     private lazy var overlay = OverlayController(model: model, settings: settings)
     private lazy var statusBar = StatusBarController(model: model, settings: settings)
-    private lazy var settingsWindow = SettingsWindowController(rootView: SettingsView(
-        settings: settings,
-        permissions: permissions,
-        keychain: keychain,
-        transcriber: TranscriptionService(),
-        onRetryHotkey: { [weak self] in self?.coordinator.retryHotkey() },
-        onShortcutCaptureChanged: { [weak self] isActive in
-            self?.coordinator.setShortcutCaptureActive(isActive)
-        },
-        onOpenUsageInsights: { [weak self] in self?.showUsageInsights() }
-    ))
+    private lazy var settingsWindow = SettingsWindowController(
+        rootView: SettingsView(
+            settings: settings,
+            permissions: permissions,
+            keychain: keychain,
+            transcriber: TranscriptionService(),
+            onRetryHotkey: { [weak self] in self?.coordinator.retryHotkey() },
+            onShortcutCaptureChanged: { [weak self] isActive in
+                self?.coordinator.setShortcutCaptureActive(isActive)
+            },
+            onOpenUsageInsights: { [weak self] in self?.showUsageInsights() }
+        ))
     private lazy var historyWindow = TranscriptionHistoryWindowController(store: history, analytics: analytics)
     private lazy var usageInsightsWindow = UsageInsightsWindowController(store: analytics, settings: settings)
     private lazy var onboardingWindow = OnboardingWindowController(
@@ -74,7 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         permissions.refresh()
         if settings.didCompleteOnboarding
-            || (permissions.accessibility == .granted && permissions.inputMonitoring == .granted) {
+            || (permissions.accessibility == .granted && permissions.inputMonitoring == .granted)
+        {
             coordinator.startHotkey()
         }
 

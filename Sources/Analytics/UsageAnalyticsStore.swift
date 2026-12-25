@@ -102,7 +102,8 @@ final class UsageAnalyticsStore: ObservableObject {
             generatedAt: Date(),
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
-            privacy: "Contains usage metadata only. No dictated text, audio, API keys, clipboard contents, or file names.",
+            privacy:
+                "Contains usage metadata only. No dictated text, audio, API keys, clipboard contents, or file names.",
             sessions: selectedSessions ?? sessions,
             interactions: selectedInteractions ?? interactions
         )
@@ -114,10 +115,11 @@ final class UsageAnalyticsStore: ObservableObject {
     }
 
     private func persist() {
-        file.save(UsageAnalyticsDocument(
-            sessions: sessions,
-            interactions: interactions,
-            didCompleteHistoryBackfill: didCompleteHistoryBackfill
-        ))
+        file.save(
+            UsageAnalyticsDocument(
+                sessions: sessions,
+                interactions: interactions,
+                didCompleteHistoryBackfill: didCompleteHistoryBackfill
+            ))
     }
 }

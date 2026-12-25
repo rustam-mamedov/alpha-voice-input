@@ -30,12 +30,14 @@ struct UsageInsightsSnapshot {
     /// Median time a successful dictation keeps the user waiting: everything from the shortcut to the
     /// inserted text except the recording itself.
     var medianProcessingTime: TimeInterval? {
-        Self.median(instrumentedSessions.compactMap { session in
-            guard session.outcome == .success,
-                  let total = session.totalDuration,
-                  let recording = session.recordingDuration else { return nil }
-            return max(0, total - recording)
-        })
+        Self.median(
+            instrumentedSessions.compactMap { session in
+                guard session.outcome == .success,
+                    let total = session.totalDuration,
+                    let recording = session.recordingDuration
+                else { return nil }
+                return max(0, total - recording)
+            })
     }
     var handsFreeShare: Double? {
         let known = instrumentedSessions.filter { $0.mode != .unknown }
@@ -62,12 +64,15 @@ struct UsageInsightsSnapshot {
     var observations: [UsageObservation] {
         let attempts = instrumentedSessions.count
         guard attempts >= Self.minimumAttemptsForObservations else {
-            return [UsageObservation(
-                id: "baseline",
-                title: "Building your baseline",
-                detail: "Patterns appear here after \(Self.minimumAttemptsForObservations - attempts) more tracked recordings.",
-                systemImage: "chart.xyaxis.line"
-            )]
+            return [
+                UsageObservation(
+                    id: "baseline",
+                    title: "Building your baseline",
+                    detail:
+                        "Patterns appear here after \(Self.minimumAttemptsForObservations - attempts) more tracked recordings.",
+                    systemImage: "chart.xyaxis.line"
+                )
+            ]
         }
 
         func share(of outcome: UsageOutcome) -> Double {
@@ -76,59 +81,69 @@ struct UsageInsightsSnapshot {
 
         var result: [UsageObservation] = []
         if share(of: .noSpeech) >= 0.12 {
-            result.append(UsageObservation(
-                id: "no-speech",
-                title: "Many recordings contain no speech",
-                detail: "Check the input device in System Settings › Sound, and start speaking once the overlay says Listening.",
-                systemImage: "waveform.badge.exclamationmark"
-            ))
+            result.append(
+                UsageObservation(
+                    id: "no-speech",
+                    title: "Many recordings contain no speech",
+                    detail:
+                        "Check the input device in System Settings › Sound, and start speaking once the overlay says Listening.",
+                    systemImage: "waveform.badge.exclamationmark"
+                ))
         }
         if share(of: .insertionFailed) >= 0.08 {
             let failedApplications = Self.applicationCounts(
                 in: instrumentedSessions.filter { $0.outcome == .insertionFailed }
             )
             let place = failedApplications.first.map { "Most of it was meant for \($0.name). " } ?? ""
-            result.append(UsageObservation(
-                id: "insertion",
-                title: "Some text did not reach its app",
-                detail: place + "You can still copy it from Transcription History.",
-                systemImage: "text.cursor"
-            ))
+            result.append(
+                UsageObservation(
+                    id: "insertion",
+                    title: "Some text did not reach its app",
+                    detail: place + "You can still copy it from Transcription History.",
+                    systemImage: "text.cursor"
+                ))
         }
         if let processingTime = medianProcessingTime, processingTime >= 4 {
-            result.append(UsageObservation(
-                id: "processing-time",
-                title: "Half of your dictations wait over \(String(format: "%.0f", processingTime.rounded(.down))) seconds",
-                detail: "Long recordings, a slow connection and Prompt input all add to the wait.",
-                systemImage: "speedometer"
-            ))
+            result.append(
+                UsageObservation(
+                    id: "processing-time",
+                    title:
+                        "Half of your dictations wait over \(String(format: "%.0f", processingTime.rounded(.down))) seconds",
+                    detail: "Long recordings, a slow connection and Prompt input all add to the wait.",
+                    systemImage: "speedometer"
+                ))
         }
         if let share = handsFreeShare, share >= 0.35,
-           let duration = medianRecordingDuration, duration >= 15 {
-            result.append(UsageObservation(
-                id: "hands-free",
-                title: "You use hands-free for longer messages",
-                detail: "Tap Control while listening to switch the recording between Dictation and Prompt input.",
-                systemImage: "hands.sparkles.fill"
-            ))
+            let duration = medianRecordingDuration, duration >= 15
+        {
+            result.append(
+                UsageObservation(
+                    id: "hands-free",
+                    title: "You use hands-free for longer messages",
+                    detail: "Tap Control while listening to switch the recording between Dictation and Prompt input.",
+                    systemImage: "hands.sparkles.fill"
+                ))
         }
         if let top = topApplications.first,
-           Double(top.count) / Double(successfulDictations) >= 0.55 {
-            result.append(UsageObservation(
-                id: "top-app",
-                title: "Most of your text goes to \(top.name)",
-                detail: "\(top.count) of \(successfulDictations) successful dictations were inserted there.",
-                systemImage: "app.badge.checkmark"
-            ))
+            Double(top.count) / Double(successfulDictations) >= 0.55
+        {
+            result.append(
+                UsageObservation(
+                    id: "top-app",
+                    title: "Most of your text goes to \(top.name)",
+                    detail: "\(top.count) of \(successfulDictations) successful dictations were inserted there.",
+                    systemImage: "app.badge.checkmark"
+                ))
         }
 
         if result.isEmpty {
-            result.append(UsageObservation(
-                id: "healthy",
-                title: "Nothing stands out",
-                detail: "Failures, silent recordings and waiting time are all low.",
-                systemImage: "checkmark.seal.fill"
-            ))
+            result.append(
+                UsageObservation(
+                    id: "healthy",
+                    title: "Nothing stands out",
+                    detail: "Failures, silent recordings and waiting time are all low.",
+                    systemImage: "checkmark.seal.fill"
+                ))
         }
         return Array(result.prefix(3))
     }
@@ -162,36 +177,36 @@ extension UsageInsightsSnapshot {
         let processingTime = medianProcessingTime.map { "\(String(format: "%.1f", $0))s" } ?? "collecting"
 
         return """
-        # Alpha Voice Input: usage report
+            # Alpha Voice Input: usage report
 
-        Generated: \(Date().formatted(date: .abbreviated, time: .shortened))
+            Generated: \(Date().formatted(date: .abbreviated, time: .shortened))
 
-        This report contains no dictated text, audio, API key, clipboard contents or file names.
+            This report contains no dictated text, audio, API key, clipboard contents or file names.
 
-        ## Core metrics
-        - Successful dictations: \(successfulDictations)
-        - Active days: \(activeDays)
-        - Tracked attempts: \(instrumentedSessions.count)
-        - Success rate: \(successRate)
-        - Words dictated: \(totalWords)
-        - Estimated typing time saved: \(Int(estimatedTypingMinutesSaved.rounded())) min (at 200 characters a minute)
-        - Median wait outside recording: \(processingTime)
+            ## Core metrics
+            - Successful dictations: \(successfulDictations)
+            - Active days: \(activeDays)
+            - Tracked attempts: \(instrumentedSessions.count)
+            - Success rate: \(successRate)
+            - Words dictated: \(totalWords)
+            - Estimated typing time saved: \(Int(estimatedTypingMinutesSaved.rounded())) min (at 200 characters a minute)
+            - Median wait outside recording: \(processingTime)
 
-        ## Top destination apps
-        \(list(topApplications.map { "\($0.name): \($0.count)" }))
+            ## Top destination apps
+            \(list(topApplications.map { "\($0.name): \($0.count)" }))
 
-        ## Outcomes
-        \(list(outcomeCounts.map { "\($0.outcome.title): \($0.count)" }))
+            ## Outcomes
+            \(list(outcomeCounts.map { "\($0.outcome.title): \($0.count)" }))
 
-        ## Feature usage
-        \(list(interactionCounts.map { "\($0.kind.title): \($0.count)" }))
+            ## Feature usage
+            \(list(interactionCounts.map { "\($0.kind.title): \($0.count)" }))
 
-        ## Observations
-        \(list(observations.map { "**\($0.title):** \($0.detail)" }))
+            ## Observations
+            \(list(observations.map { "**\($0.title):** \($0.detail)" }))
 
-        ## How to read this
-        Entries imported from an existing transcription history count only towards volume, destination and length. \
-        Success rate and waiting time use tracked attempts only.
-        """
+            ## How to read this
+            Entries imported from an existing transcription history count only towards volume, destination and length. \
+            Success rate and waiting time use tracked attempts only.
+            """
     }
 }

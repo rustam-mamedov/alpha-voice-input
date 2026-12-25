@@ -41,10 +41,11 @@ private final class MediaRemoteBridge {
     init?() {
         let path = "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote"
         guard let handle = dlopen(path, RTLD_NOW),
-              let stateSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying"),
-              let pidSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationPID"),
-              let infoSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingInfo"),
-              let commandSymbol = dlsym(handle, "MRMediaRemoteSendCommand") else {
+            let stateSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying"),
+            let pidSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationPID"),
+            let infoSymbol = dlsym(handle, "MRMediaRemoteGetNowPlayingInfo"),
+            let commandSymbol = dlsym(handle, "MRMediaRemoteSendCommand")
+        else {
             return nil
         }
         getPlaybackState = unsafeBitCast(stateSymbol, to: GetPlaybackState.self)
@@ -59,9 +60,10 @@ private final class MediaRemoteBridge {
         async let info = nowPlayingInfo()
 
         guard let resolvedPlaying = await playing,
-              let resolvedPID = await pid,
-              resolvedPID > 0,
-              let resolvedInfo = await info else {
+            let resolvedPID = await pid,
+            resolvedPID > 0,
+            let resolvedInfo = await info
+        else {
             return nil
         }
 
@@ -81,9 +83,10 @@ private final class MediaRemoteBridge {
 
     func send(_ command: MediaPlaybackController.Command) -> Bool {
         // Never launch Music (or another default player) merely to handle Play.
-        let options = [
-            "kMRMediaRemoteOptionDisableImplicitAppLaunchBehaviors": true
-        ] as CFDictionary
+        let options =
+            [
+                "kMRMediaRemoteOptionDisableImplicitAppLaunchBehaviors": true
+            ] as CFDictionary
         return sendCommand(command.rawValue, options)
     }
 
@@ -182,10 +185,11 @@ final class MediaPlaybackController {
         // Still paused by the previous recording, whose resume this request has just withdrawn.
         if pausedSession != nil { return true }
         guard let state = await playbackState(),
-              request == latestRequest,
-              state.isPlaying,
-              state.hasPlayableContent,
-              processIsRunning(state.pid) else {
+            request == latestRequest,
+            state.isPlaying,
+            state.hasPlayableContent,
+            processIsRunning(state.pid)
+        else {
             return false
         }
         guard commandSender(.pause) else {
@@ -210,9 +214,10 @@ final class MediaPlaybackController {
             return
         }
         guard let current,
-              current.pid == session.pid,
-              current.bundleIdentifier == session.bundleIdentifier,
-              current.hasPlayableContent else {
+            current.pid == session.pid,
+            current.bundleIdentifier == session.bundleIdentifier,
+            current.hasPlayableContent
+        else {
             Log.media.info("Skipping media resume because the Now Playing session changed")
             return
         }

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class TranscriptionServiceTests: XCTestCase {
@@ -71,7 +72,9 @@ final class TranscriptionServiceTests: XCTestCase {
             attempts += 1
             return (500, Data(#"{"error":{"message":"Server had an error"}}"#.utf8))
         }
-        await assertError(.server(status: 500, message: "Server had an error")) { try await self.transcribe(with: service) }
+        await assertError(.server(status: 500, message: "Server had an error")) {
+            try await self.transcribe(with: service)
+        }
         XCTAssertEqual(attempts, 3)
     }
 
@@ -85,7 +88,7 @@ final class TranscriptionServiceTests: XCTestCase {
             (429, #"{"error":{"code":"credit_balance_exhausted"}}"#, .outOfCredit),
             (400, #"{"error":{"message":"Unsupported file"}}"#, .server(status: 400, message: "Unsupported file")),
             (200, "not json", .invalidResponse),
-            (200, #"{"text":" \n"}"#, .emptyResult)
+            (200, #"{"text":" \n"}"#, .emptyResult),
         ]
         for item in cases {
             var attempts = 0

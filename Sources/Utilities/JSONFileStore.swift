@@ -78,7 +78,8 @@ final class JSONFileStore<Document: Codable> {
 
     private func log(_ action: String, _ error: any Error) {
         let name = fileURL.lastPathComponent
-        Log.app.error("\(action, privacy: .public) \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        Log.app.error(
+            "\(action, privacy: .public) \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 }
 

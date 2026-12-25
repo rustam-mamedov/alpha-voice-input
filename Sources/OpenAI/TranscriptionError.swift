@@ -53,7 +53,7 @@ enum TranscriptionError: LocalizedError, Equatable {
         switch error.code {
         case .timedOut: self = .timeout
         case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost,
-             .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff:
+            .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff:
             self = .noInternet
         default: self = .server(status: 0, message: error.localizedDescription)
         }
@@ -70,6 +70,6 @@ enum TranscriptionError: LocalizedError, Equatable {
 
     private static let billingCodes: Set<String> = [
         "insufficient_quota", "credit_balance_exhausted", "organization_spend_limit_exceeded",
-        "project_spend_limit_exceeded", "api_key_spend_limit_exceeded"
+        "project_spend_limit_exceeded", "api_key_spend_limit_exceeded",
     ]
 }

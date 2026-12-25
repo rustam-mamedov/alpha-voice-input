@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class UsageInsightsTests: XCTestCase {
@@ -32,7 +33,7 @@ final class UsageInsightsTests: XCTestCase {
         let snapshot = snapshot([
             session(recording: 60, total: 62),
             session(recording: 5, total: 8),
-            session(recording: 2, total: 6)
+            session(recording: 2, total: 6),
         ])
         XCTAssertEqual(try XCTUnwrap(snapshot.medianProcessingTime), 3, accuracy: 0.001)
     }
@@ -44,7 +45,8 @@ final class UsageInsightsTests: XCTestCase {
     }
 
     func testObservationsNameTheAppWhereInsertionFails() throws {
-        let sessions = (0..<8).map { session(app: $0.isMultiple(of: 2) ? "Notes" : "Xcode") }
+        let sessions =
+            (0..<8).map { session(app: $0.isMultiple(of: 2) ? "Notes" : "Xcode") }
             + Array(repeating: session(outcome: .insertionFailed, app: "Figma"), count: 2)
         let observations = snapshot(sessions).observations
         XCTAssertEqual(observations.map(\.id), ["insertion"])
@@ -59,7 +61,7 @@ final class UsageInsightsTests: XCTestCase {
     func testTopApplicationsCountOnlyInsertedText() {
         let snapshot = snapshot([
             session(app: "Notes"), session(app: "Notes"), session(app: "Mail"),
-            session(outcome: .noSpeech, app: "Mail"), session(outcome: .cancelled, app: "Mail")
+            session(outcome: .noSpeech, app: "Mail"), session(outcome: .cancelled, app: "Mail"),
         ])
         XCTAssertEqual(snapshot.topApplications.map(\.name), ["Notes", "Mail"])
         XCTAssertEqual(snapshot.topApplications.map(\.count), [2, 1])

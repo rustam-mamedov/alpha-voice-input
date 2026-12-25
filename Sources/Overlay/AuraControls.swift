@@ -27,7 +27,10 @@ struct AuraModeToggle: View {
         }
         .frame(width: 70, height: 36)
         // Only a Control tap slides the thumb; a new session simply starts in its mode.
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.68), value: modeSwitchCount)
+        .animation(
+            reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.68),
+            value: modeSwitchCount
+        )
         .animation(nil, value: mode)
         .accessibilityHidden(true)
     }
@@ -35,10 +38,13 @@ struct AuraModeToggle: View {
     private func thumb(_ colors: [Color]) -> some View {
         Circle()
             .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(Circle().strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center),
-                lineWidth: 1
-            ))
+            .overlay(
+                Circle().strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center),
+                    lineWidth: 1
+                )
+            )
             .frame(width: 30, height: 30)
     }
 
@@ -57,15 +63,20 @@ struct AuraModeBadge: View {
     var body: some View {
         let isPrompt = mode == .promptInput
         Circle()
-            .fill(LinearGradient(
-                colors: isPrompt ? AuraPalette.promptThumb : AuraPalette.dictationThumb,
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ))
-            .overlay(Circle().strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center),
-                lineWidth: 1
-            ))
+            .fill(
+                LinearGradient(
+                    colors: isPrompt ? AuraPalette.promptThumb : AuraPalette.dictationThumb,
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay(
+                Circle().strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center),
+                    lineWidth: 1
+                )
+            )
             .overlay(
                 Image(systemName: isPrompt ? "sparkles" : "waveform")
                     .font(.system(size: 13.5, weight: .semibold))
@@ -120,7 +131,9 @@ struct AuraHints: View {
             // Flash the Control keycap each time a tap switches the mode.
             cap.keyframeAnimator(initialValue: 0.0, trigger: modeSwitchCount) { content, flash in
                 content
-                    .background(palette.accent.opacity(0.6 * flash), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .background(
+                        palette.accent.opacity(0.6 * flash), in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    )
                     .shadow(color: palette.accent.opacity(0.85 * flash), radius: 7 * flash)
             } keyframes: { _ in
                 CubicKeyframe(1, duration: 0.08)

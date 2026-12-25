@@ -81,7 +81,9 @@ struct UsageInsightsView: View {
             Button("Cancel", role: .cancel) {}
             Button("Clear Analytics", role: .destructive) { store.deleteAll() }
         } message: {
-            Text("Transcription history is not affected. Only privacy-safe metrics and interaction events will be removed.")
+            Text(
+                "Transcription history is not affected. Only privacy-safe metrics and interaction events will be removed."
+            )
         }
         .onChange(of: settings.usageAnalyticsEnabled) { _, enabled in
             if enabled { store.recordInteraction(.insightsOpened) }
@@ -150,9 +152,10 @@ struct UsageInsightsView: View {
         ContentUnavailableView(
             "Your baseline starts here",
             systemImage: "waveform.path.ecg.rectangle",
-            description: Text(settings.usageAnalyticsEnabled
-                ? "Use dictation normally. Privacy-safe metrics will appear after your next session."
-                : "Turn on local usage analytics below to see metrics here.")
+            description: Text(
+                settings.usageAnalyticsEnabled
+                    ? "Use dictation normally. Privacy-safe metrics will appear after your next session."
+                    : "Turn on local usage analytics below to see metrics here.")
         )
         .frame(maxWidth: .infinity, minHeight: 260)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
@@ -309,9 +312,11 @@ struct UsageInsightsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Toggle("Local usage analytics", isOn: $settings.usageAnalyticsEnabled)
                         .font(.headline)
-                    Text("Never stores dictated text, audio, API keys, clipboard contents, or file names. Nothing is uploaded automatically.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        "Never stores dictated text, audio, API keys, clipboard contents, or file names. Nothing is uploaded automatically."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
@@ -322,7 +327,9 @@ struct UsageInsightsView: View {
                 Button {
                     copyReport()
                 } label: {
-                    Label(reportCopied ? "Report copied" : "Copy report", systemImage: reportCopied ? "checkmark" : "doc.on.doc")
+                    Label(
+                        reportCopied ? "Report copied" : "Copy report",
+                        systemImage: reportCopied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(sessions.isEmpty)

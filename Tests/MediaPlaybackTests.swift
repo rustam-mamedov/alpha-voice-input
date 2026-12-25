@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 @MainActor
@@ -42,7 +43,10 @@ final class MediaPlaybackTests: XCTestCase {
                     hasPlayableContent: true
                 )
             },
-            commandSender: { commands.append($0); return true }
+            commandSender: {
+                commands.append($0)
+                return true
+            }
         )
 
         let didPause = await controller.pauseIfPlaying()
@@ -63,7 +67,10 @@ final class MediaPlaybackTests: XCTestCase {
                     hasPlayableContent: false
                 )
             },
-            commandSender: { commands.append($0); return true }
+            commandSender: {
+                commands.append($0)
+                return true
+            }
         )
 
         let didPause = await controller.pauseIfPlaying()

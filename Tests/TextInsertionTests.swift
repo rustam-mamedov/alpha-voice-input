@@ -1,5 +1,8 @@
+// swift-format-ignore-file: OnlyOneTrailingClosureArgument
+
 import AppKit
 import XCTest
+
 @testable import AlphaVoiceInput
 
 @MainActor
@@ -7,7 +10,7 @@ final class TextInsertionTests: XCTestCase {
     func testTerminalsAndJetBrainsReceiveCommandVDirectly() {
         for bundleIdentifier in [
             "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.cmuxterm.app",
-            "com.jetbrains.intellij", "com.jetbrains.pycharm", "com.google.android.studio"
+            "com.jetbrains.intellij", "com.jetbrains.pycharm", "com.google.android.studio",
         ] {
             let strategy = InsertionStrategy(bundleIdentifier: bundleIdentifier)
             XCTAssertEqual(strategy, .processPaste, bundleIdentifier)
@@ -18,7 +21,7 @@ final class TextInsertionTests: XCTestCase {
     func testBrowsersReceiveForegroundPasteForWebEditors() {
         for bundleIdentifier in [
             "com.google.Chrome", "com.google.Chrome.canary", "com.apple.Safari", "com.microsoft.edgemac",
-            "com.brave.Browser", "company.thebrowser.Browser", "org.mozilla.firefox"
+            "com.brave.Browser", "company.thebrowser.Browser", "org.mozilla.firefox",
         ] {
             let strategy = InsertionStrategy(bundleIdentifier: bundleIdentifier)
             XCTAssertEqual(strategy, .foregroundPaste, bundleIdentifier)
@@ -56,8 +59,10 @@ final class TextInsertionTests: XCTestCase {
             }
         }
         task.cancel()
-        do { try await task.value; XCTFail("Cancelled insertion must stop") }
-        catch { XCTAssertTrue(error is CancellationError) }
+        do {
+            try await task.value
+            XCTFail("Cancelled insertion must stop")
+        } catch { XCTAssertTrue(error is CancellationError) }
     }
 
     func testClipboardRestoresWhenPasteIsCancelledAndPreservesUserChanges() async throws {
@@ -107,7 +112,8 @@ final class TextInsertionTests: XCTestCase {
         }
 
         XCTAssertEqual(events, ["paste", "delivered with dictation"])
-        XCTAssertLessThan(try XCTUnwrap(deliveredAfter), restoreDelay, "Inserted must not wait for the clipboard restore")
+        XCTAssertLessThan(
+            try XCTUnwrap(deliveredAfter), restoreDelay, "Inserted must not wait for the clipboard restore")
         XCTAssertGreaterThanOrEqual(clock.now - start, restoreDelay, "The target still gets time to read the clipboard")
         XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
 
@@ -135,11 +141,14 @@ final class TextInsertionTests: XCTestCase {
         }
 
         try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(pasteboard.string(forType: .string), "dictation", "The target reads the clipboard during the wait")
+        XCTAssertEqual(
+            pasteboard.string(forType: .string), "dictation", "The target reads the clipboard during the wait")
 
         paste.cancel()
-        do { try await paste.value; XCTFail("Cancellation must propagate") }
-        catch { XCTAssertTrue(error is CancellationError) }
+        do {
+            try await paste.value
+            XCTFail("Cancellation must propagate")
+        } catch { XCTAssertTrue(error is CancellationError) }
         XCTAssertEqual(pasteboard.string(forType: .string), "old clipboard")
     }
 }

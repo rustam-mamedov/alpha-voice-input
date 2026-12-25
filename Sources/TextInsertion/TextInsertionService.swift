@@ -85,7 +85,7 @@ enum InsertionStrategy: Equatable {
         "co.zeit.hyper",
         "com.eugeny.tabby",
         "com.cmuxterm.app",
-        "com.google.android.studio"
+        "com.google.android.studio",
     ]
 
     /// Browser contenteditable controls can report a successful AXSelectedText write without
@@ -101,7 +101,7 @@ enum InsertionStrategy: Equatable {
         "org.mozilla.firefox",
         "com.vivaldi.vivaldi",
         "com.operasoftware.opera",
-        "com.kagi.kagimacos"
+        "com.kagi.kagimacos",
     ]
 }
 
@@ -124,7 +124,9 @@ final class TextInsertionService: TextInserting {
         guard !target.isTerminated else { throw TextInsertionError.targetUnavailable }
 
         let bundleIdentifier = target.bundleIdentifier ?? "unknown"
-        Log.insertion.info("Preparing insertion into \(bundleIdentifier, privacy: .public), pid=\(target.processIdentifier, privacy: .public)")
+        Log.insertion.info(
+            "Preparing insertion into \(bundleIdentifier, privacy: .public), pid=\(target.processIdentifier, privacy: .public)"
+        )
         let strategy = InsertionStrategy(bundleIdentifier: target.bundleIdentifier)
         let isFrontmost = try await activateAndWait(for: target)
         // Without this check the text would land in whichever app is in front instead.
@@ -175,18 +177,22 @@ final class TextInsertionService: TextInserting {
     private func insertUsingAccessibility(_ text: String) -> Bool {
         let system = AXUIElementCreateSystemWide()
         var focusedApplication: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            system,
-            kAXFocusedApplicationAttribute as CFString,
-            &focusedApplication
-        ) == .success, let application = focusedApplication else { return false }
+        guard
+            AXUIElementCopyAttributeValue(
+                system,
+                kAXFocusedApplicationAttribute as CFString,
+                &focusedApplication
+            ) == .success, let application = focusedApplication
+        else { return false }
 
         var focusedElement: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            application as! AXUIElement,
-            kAXFocusedUIElementAttribute as CFString,
-            &focusedElement
-        ) == .success, let element = focusedElement else { return false }
+        guard
+            AXUIElementCopyAttributeValue(
+                application as! AXUIElement,
+                kAXFocusedUIElementAttribute as CFString,
+                &focusedElement
+            ) == .success, let element = focusedElement
+        else { return false }
 
         return AXUIElementSetAttributeValue(
             element as! AXUIElement,
@@ -198,8 +204,9 @@ final class TextInsertionService: TextInserting {
     private static func pressCommandV(in process: pid_t?) throws {
         let vKey: CGKeyCode = 9
         guard let source = CGEventSource(stateID: .combinedSessionState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false) else {
+            let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true),
+            let keyUp = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
+        else {
             throw TextInsertionError.pasteFailed
         }
         for event in [keyDown, keyUp] {

@@ -7,16 +7,18 @@ enum ApplicationMenu {
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "Alpha Voice Input")
-        appMenu.addItem(item(
-            "About Alpha Voice Input",
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))
-        ))
+        appMenu.addItem(
+            item(
+                "About Alpha Voice Input",
+                action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))
+            ))
         appMenu.addItem(.separator())
-        appMenu.addItem(item(
-            "Hide Alpha Voice Input",
-            action: #selector(NSApplication.hide(_:)),
-            key: "h"
-        ))
+        appMenu.addItem(
+            item(
+                "Hide Alpha Voice Input",
+                action: #selector(NSApplication.hide(_:)),
+                key: "h"
+            ))
         let hideOthers = item(
             "Hide Others",
             action: #selector(NSApplication.hideOtherApplications(_:)),
@@ -24,16 +26,18 @@ enum ApplicationMenu {
         )
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         appMenu.addItem(hideOthers)
-        appMenu.addItem(item(
-            "Show All",
-            action: #selector(NSApplication.unhideAllApplications(_:))
-        ))
+        appMenu.addItem(
+            item(
+                "Show All",
+                action: #selector(NSApplication.unhideAllApplications(_:))
+            ))
         appMenu.addItem(.separator())
-        appMenu.addItem(item(
-            "Quit Alpha Voice Input",
-            action: #selector(NSApplication.terminate(_:)),
-            key: "q"
-        ))
+        appMenu.addItem(
+            item(
+                "Quit Alpha Voice Input",
+                action: #selector(NSApplication.terminate(_:)),
+                key: "q"
+            ))
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
@@ -51,16 +55,18 @@ enum ApplicationMenu {
 
         let windowMenuItem = NSMenuItem()
         let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(item(
-            "Minimize",
-            action: #selector(NSWindow.performMiniaturize(_:)),
-            key: "m"
-        ))
+        windowMenu.addItem(
+            item(
+                "Minimize",
+                action: #selector(NSWindow.performMiniaturize(_:)),
+                key: "m"
+            ))
         windowMenu.addItem(.separator())
-        windowMenu.addItem(item(
-            "Bring All to Front",
-            action: #selector(NSApplication.arrangeInFront(_:))
-        ))
+        windowMenu.addItem(
+            item(
+                "Bring All to Front",
+                action: #selector(NSApplication.arrangeInFront(_:))
+            ))
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 

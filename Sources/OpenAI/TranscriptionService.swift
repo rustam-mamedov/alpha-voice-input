@@ -18,7 +18,8 @@ final class TranscriptionService: Sendable {
     init(session: URLSession? = nil, retryDelays: [Duration] = [.milliseconds(500), .milliseconds(1_500)]) {
         // A recording exists only until it is transcribed, so a short network outage is worth waiting for.
         self.session = session ?? Self.makeSession(requestTimeout: 60, totalTimeout: 90, waitsForConnectivity: true)
-        keyTestSession = session
+        keyTestSession =
+            session
             ?? Self.makeSession(requestTimeout: 20, totalTimeout: 20, waitsForConnectivity: false)
         self.retryDelays = retryDelays
     }
@@ -66,12 +67,14 @@ final class TranscriptionService: Sendable {
     ) -> MultipartForm {
         var form = MultipartForm(boundary: boundary)
         form.addField(name: "model", value: model)
-        let cleanup = smartCleanup
+        let cleanup =
+            smartCleanup
             ? "Use natural punctuation, spacing, and sentence casing, but do not translate, paraphrase, omit technical terms, or change meaning."
             : "Transcribe literally without translation or paraphrase."
         form.addField(
             name: "prompt",
-            value: "Personal dictation may switch between Russian and English in one sentence and may contain technical product names. Preserve each spoken language exactly. \(cleanup)"
+            value:
+                "Personal dictation may switch between Russian and English in one sentence and may contain technical product names. Preserve each spoken language exactly. \(cleanup)"
         )
         if let hint = languageMode.languageHint {
             form.addField(name: "languages[]", value: hint)

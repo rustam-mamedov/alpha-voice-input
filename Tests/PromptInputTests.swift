@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class PromptInputTests: XCTestCase {
@@ -35,7 +36,10 @@ final class PromptInputTests: XCTestCase {
     }
 
     func testDictationBypassesPolishingAndPreservesExactText() async throws {
-        let stub = StubPolisher { _ in XCTFail("Dictation must not call GPT"); return "wrong" }
+        let stub = StubPolisher { _ in
+            XCTFail("Dictation must not call GPT")
+            return "wrong"
+        }
         let original = "  Add an endpoint to the API.\n"
         let result = try await PromptInputProcessor(polisher: stub).process(original, mode: .dictation, apiKey: "test")
         XCTAssertEqual(result, PromptInputResult(text: original, polishingFailed: false))
@@ -47,7 +51,8 @@ final class PromptInputTests: XCTestCase {
             XCTAssertEqual(text, original)
             return "Please update этот компонент."
         }
-        let result = try await PromptInputProcessor(polisher: stub).process(original, mode: .promptInput, apiKey: "test")
+        let result = try await PromptInputProcessor(polisher: stub).process(
+            original, mode: .promptInput, apiKey: "test")
         XCTAssertEqual(result.text, "Please update этот компонент.")
         XCTAssertFalse(result.polishingFailed)
     }
@@ -58,9 +63,10 @@ final class PromptInputTests: XCTestCase {
             StubPolisher { _ in throw URLError(.notConnectedToInternet) },
             StubPolisher { _ in throw URLError(.cancelled) },
             StubPolisher { _ in throw PromptPolishingError.invalidResponse },
-            StubPolisher { _ in return " \n" }
+            StubPolisher { _ in return " \n" },
         ] {
-            let result = try await PromptInputProcessor(polisher: stub).process("original  text", mode: .promptInput, apiKey: "test")
+            let result = try await PromptInputProcessor(polisher: stub).process(
+                "original  text", mode: .promptInput, apiKey: "test")
             XCTAssertEqual(result, PromptInputResult(text: "original  text", polishingFailed: true))
         }
     }
@@ -96,7 +102,7 @@ final class PromptInputTests: XCTestCase {
             #"{"status":"completed","output":[]}"#,
             #"{"status":"completed","output":[{"type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}"#,
             #"{"status":"completed","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"no"}]}]}"#,
-            #"{"status":"completed","output":[{"type":"message","role":"user","status":"completed","content":[{"type":"output_text","text":"wrong"}]}]}"#
+            #"{"status":"completed","output":[{"type":"message","role":"user","status":"completed","content":[{"type":"output_text","text":"wrong"}]}]}"#,
         ]
         for body in invalid { XCTAssertThrowsError(try PromptPolishingService.decode(Data(body.utf8))) }
         XCTAssertThrowsError(try PromptPolishingService.decode(responseData(text: " \n")))
@@ -111,7 +117,8 @@ final class PromptInputTests: XCTestCase {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
             let body = try JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as! [String: Any]
-            XCTAssertEqual(Set(body.keys), ["model", "instructions", "input", "store", "reasoning", "max_output_tokens"])
+            XCTAssertEqual(
+                Set(body.keys), ["model", "instructions", "input", "store", "reasoning", "max_output_tokens"])
             XCTAssertEqual(body["input"] as? String, transcription)
             XCTAssertEqual(body["model"] as? String, "gpt-6-luna")
             XCTAssertEqual(body["reasoning"] as? [String: String], ["effort": "none"])
@@ -148,7 +155,8 @@ final class PromptInputTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("history.json")
         // Actual old schema: no mode, original, or polishing status.
-        let legacy = #"[{"id":"DE9957CF-18B7-4F2F-BB41-FBC282E4DB86","createdAt":"2026-01-01T00:00:00Z","text":"legacy","languages":[]}]"#
+        let legacy =
+            #"[{"id":"DE9957CF-18B7-4F2F-BB41-FBC282E4DB86","createdAt":"2026-01-01T00:00:00Z","text":"legacy","languages":[]}]"#
         try Data(legacy.utf8).write(to: url)
         let store = TranscriptionHistoryStore(fileURL: url)
         XCTAssertEqual(store.entries.first?.inputMode, .dictation)
@@ -165,7 +173,8 @@ final class PromptInputTests: XCTestCase {
 
     @MainActor
     func testPolishingPreservesSavedEditsAndDoesNotResurrectDeletedEntries() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("history.json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            .appendingPathComponent("history.json")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = TranscriptionHistoryStore(fileURL: url)
         let entry = try XCTUnwrap(store.add(text: "raw", inputMode: .promptInput, originalTranscription: "raw"))
@@ -180,10 +189,17 @@ final class PromptInputTests: XCTestCase {
     }
 
     func testHistoryRefreshPreservesUnsavedDraftsIncludingEmptyDraft() {
-        XCTAssertEqual(TranscriptionHistoryView.refreshedDraft("user edit", previouslyLoaded: "raw", updatedText: "polished"), "user edit")
-        XCTAssertEqual(TranscriptionHistoryView.refreshedDraft("", previouslyLoaded: "raw", updatedText: "polished"), "")
-        XCTAssertEqual(TranscriptionHistoryView.refreshedDraft("raw", previouslyLoaded: "raw", updatedText: "polished"), "polished")
-        XCTAssertEqual(TranscriptionHistoryView.refreshedDraft("user edit", previouslyLoaded: "raw", updatedText: "raw"), "user edit")
+        XCTAssertEqual(
+            TranscriptionHistoryView.refreshedDraft("user edit", previouslyLoaded: "raw", updatedText: "polished"),
+            "user edit")
+        XCTAssertEqual(
+            TranscriptionHistoryView.refreshedDraft("", previouslyLoaded: "raw", updatedText: "polished"), "")
+        XCTAssertEqual(
+            TranscriptionHistoryView.refreshedDraft("raw", previouslyLoaded: "raw", updatedText: "polished"), "polished"
+        )
+        XCTAssertEqual(
+            TranscriptionHistoryView.refreshedDraft("user edit", previouslyLoaded: "raw", updatedText: "raw"),
+            "user edit")
     }
 
     func testNewOverlayPhasesHaveClearTitlesAndRemainVisible() {
@@ -194,9 +210,15 @@ final class PromptInputTests: XCTestCase {
     }
 
     private func responseData(text: String) -> Data {
-        try! JSONSerialization.data(withJSONObject: ["status": "completed", "output": [
-            ["type": "message", "role": "assistant", "status": "completed", "content": [["type": "output_text", "text": text]]]
-        ]])
+        try! JSONSerialization.data(withJSONObject: [
+            "status": "completed",
+            "output": [
+                [
+                    "type": "message", "role": "assistant", "status": "completed",
+                    "content": [["type": "output_text", "text": text]],
+                ]
+            ],
+        ])
     }
 }
 

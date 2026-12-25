@@ -123,7 +123,9 @@ struct TranscriptionHistoryView: View {
                 TextField("Search transcriptions", text: $searchText)
                     .textFieldStyle(.plain)
                 if !searchText.isEmpty {
-                    Button { searchText = "" } label: {
+                    Button {
+                        searchText = ""
+                    } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
                     .buttonStyle(.plain)
@@ -199,7 +201,9 @@ struct TranscriptionHistoryView: View {
                                 Label(Self.durationFormatter.string(from: duration) ?? "", systemImage: "timer")
                             }
                             if !entry.languages.isEmpty {
-                                Label(entry.languages.joined(separator: " · ").uppercased(), systemImage: "character.bubble")
+                                Label(
+                                    entry.languages.joined(separator: " · ").uppercased(),
+                                    systemImage: "character.bubble")
                             }
                             if entry.updatedAt != nil {
                                 Label("Edited", systemImage: "pencil")
@@ -215,13 +219,15 @@ struct TranscriptionHistoryView: View {
                 }
 
                 if entry.inputMode == .promptInput {
-                    Text(entry.polishingFailed == true
-                         ? "Prompt polishing unavailable — original transcription used."
-                         : entry.polishingFailed == nil
-                            ? "Original saved; polishing has not completed."
-                            : "Prompt polished, preserving your intent.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        entry.polishingFailed == true
+                            ? "Prompt polishing unavailable — original transcription used."
+                            : entry.polishingFailed == nil
+                                ? "Original saved; polishing has not completed."
+                                : "Prompt polished, preserving your intent."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
 
                 TextEditor(text: $draft)

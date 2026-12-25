@@ -86,6 +86,6 @@ struct HotkeyShortcut: Codable, Equatable, Hashable {
 
     private static let functionKeyCodes: Set<Int64> = [
         64, 79, 80, 90, 96, 97, 98, 99, 100, 101,
-        103, 105, 106, 107, 109, 111, 113, 118, 120, 122
+        103, 105, 106, 107, 109, 111, 113, 118, 120, 122,
     ]
 }

@@ -69,20 +69,22 @@ final class HotkeyManager {
             .reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
 
         let reference = Unmanaged.passRetained(self)
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
-            callback: { _, type, event, userInfo in
-                guard let userInfo else { return Unmanaged.passUnretained(event) }
-                let manager = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
-                // The tap's run loop source is attached to the main run loop below.
-                let swallow = MainActor.assumeIsolated { manager.handle(type: type, event: event) }
-                return swallow ? nil : Unmanaged.passUnretained(event)
-            },
-            userInfo: reference.toOpaque()
-        ) else {
+        guard
+            let tap = CGEvent.tapCreate(
+                tap: .cgSessionEventTap,
+                place: .headInsertEventTap,
+                options: .defaultTap,
+                eventsOfInterest: mask,
+                callback: { _, type, event, userInfo in
+                    guard let userInfo else { return Unmanaged.passUnretained(event) }
+                    let manager = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
+                    // The tap's run loop source is attached to the main run loop below.
+                    let swallow = MainActor.assumeIsolated { manager.handle(type: type, event: event) }
+                    return swallow ? nil : Unmanaged.passUnretained(event)
+                },
+                userInfo: reference.toOpaque()
+            )
+        else {
             reference.release()
             Log.hotkey.error("Unable to create global event tap; Input Monitoring or Accessibility is missing")
             onAvailabilityChanged?(false)
@@ -234,7 +236,8 @@ final class HotkeyManager {
         runLater { manager in
             // The recording this tap belonged to may have ended in the meantime.
             guard manager.controlTapSwitchesInputMode, !manager.isSuspended,
-                  manager.controlTapGeneration == generation else { return }
+                manager.controlTapGeneration == generation
+            else { return }
             manager.onInputModeToggle?()
         }
     }

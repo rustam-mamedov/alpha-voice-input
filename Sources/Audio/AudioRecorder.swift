@@ -79,7 +79,7 @@ final class AudioRecorder: AudioRecording {
             AVSampleRateKey: 24_000,
             AVNumberOfChannelsKey: 1,
             AVEncoderBitRateKey: 64_000,
-            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
         ]
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
         newRecorder.isMeteringEnabled = true
@@ -113,7 +113,9 @@ final class AudioRecorder: AudioRecording {
             duration: Date().timeIntervalSince(startedAt),
             peakPowerDB: peakPowerDB
         )
-        Log.audio.info("Recording stopped; duration=\(result.duration, privacy: .public)s, peak=\(result.peakPowerDB, privacy: .public)dB")
+        Log.audio.info(
+            "Recording stopped; duration=\(result.duration, privacy: .public)s, peak=\(result.peakPowerDB, privacy: .public)dB"
+        )
         return result
     }
 

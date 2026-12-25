@@ -197,13 +197,14 @@ final class AppCoordinator {
             mode: mode,
             target: target,
             configuration: configuration,
-            usage: analytics.isEnabled ? UsageSession(
-                mode: mode.usageMode,
-                targetApplication: target?.localizedName,
-                targetBundleIdentifier: target?.bundleIdentifier,
-                configuration: configuration,
-                mediaPauseEnabled: pausesMedia
-            ) : nil
+            usage: analytics.isEnabled
+                ? UsageSession(
+                    mode: mode.usageMode,
+                    targetApplication: target?.localizedName,
+                    targetBundleIdentifier: target?.bundleIdentifier,
+                    configuration: configuration,
+                    mediaPauseEnabled: pausesMedia
+                ) : nil
         )
         model.sessionInputMode = configuration.inputMode
         sessionTask = Task { [weak self] in await self?.beginRecording(pausesMedia: pausesMedia) }
@@ -301,9 +302,11 @@ final class AppCoordinator {
 
         if isPrompt { model.phase = .polishing }
         // Cancellation is never a request to insert the unpolished text.
-        guard let processed = try? await promptProcessor.process(
-            transcription.text, mode: configuration.inputMode, apiKey: apiKey
-        ) else { return }
+        guard
+            let processed = try? await promptProcessor.process(
+                transcription.text, mode: configuration.inputMode, apiKey: apiKey
+            )
+        else { return }
         if isPrompt, let entry {
             history.completePromptProcessing(
                 id: entry.id, text: processed.text, polishingFailed: processed.polishingFailed
@@ -337,9 +340,10 @@ final class AppCoordinator {
         endSession(as: .success, at: deliveredAt)
         // If something else, such as a hotkey error, replaced the outcome, its own timer owns it.
         if model.phase == outcome {
-            scheduleIdle(after: AppModel.remainingDisplayTime(
-                displayDuration, shownFor: Date().timeIntervalSince(deliveredAt)
-            ))
+            scheduleIdle(
+                after: AppModel.remainingDisplayTime(
+                    displayDuration, shownFor: Date().timeIntervalSince(deliveredAt)
+                ))
         }
     }
 

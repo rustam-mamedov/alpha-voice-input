@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class AuraOverlayTests: XCTestCase {
@@ -22,7 +23,8 @@ final class AuraOverlayTests: XCTestCase {
 
     func testEachCancellationIsDistinctSoItsCountdownRestarts() {
         let first = AppModel.CancellationSummary(elapsed: 3, keyLabel: "esc")
-        let second = AppModel.CancellationSummary(elapsed: 3, keyLabel: "esc", canceledAt: first.canceledAt.addingTimeInterval(0.5))
+        let second = AppModel.CancellationSummary(
+            elapsed: 3, keyLabel: "esc", canceledAt: first.canceledAt.addingTimeInterval(0.5))
         XCTAssertNotEqual(first, second)
         XCTAssertLessThanOrEqual(abs(first.canceledAt.timeIntervalSinceNow), 1)
     }

@@ -39,9 +39,11 @@ final class StubURLProtocol: URLProtocol {
         do {
             guard let handler = Self.handler, let url = request.url else { throw URLError(.unsupportedURL) }
             let (status, body) = try handler(request)
-            guard let response = HTTPURLResponse(
-                url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil
-            ) else { throw URLError(.badServerResponse) }
+            guard
+                let response = HTTPURLResponse(
+                    url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil
+                )
+            else { throw URLError(.badServerResponse) }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)

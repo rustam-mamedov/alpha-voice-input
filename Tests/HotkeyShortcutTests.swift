@@ -1,5 +1,6 @@
 import CoreGraphics
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class HotkeyShortcutTests: XCTestCase {

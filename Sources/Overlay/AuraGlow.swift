@@ -66,7 +66,7 @@ struct AuraRim: View {
                     .init(color: head.opacity(0), location: 0.53),
                     .init(color: head, location: 0.75),
                     .init(color: tail, location: 0.89),
-                    .init(color: tail.opacity(0), location: 1)
+                    .init(color: tail.opacity(0), location: 1),
                 ]),
                 center: .center
             )

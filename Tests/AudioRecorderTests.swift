@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 final class AudioRecorderTests: XCTestCase {

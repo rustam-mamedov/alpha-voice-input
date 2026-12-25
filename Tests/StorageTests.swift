@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import AlphaVoiceInput
 
 @MainActor
@@ -19,12 +20,13 @@ final class StorageTests: XCTestCase {
         let fileURL = directory.appendingPathComponent("transcriptions.json")
 
         let store = TranscriptionHistoryStore(fileURL: fileURL)
-        let first = try XCTUnwrap(store.add(
-            text: "Обнови README",
-            languages: ["ru", "en", "ru"],
-            sourceApplication: "iTerm2",
-            recordingDuration: 4.2
-        ))
+        let first = try XCTUnwrap(
+            store.add(
+                text: "Обнови README",
+                languages: ["ru", "en", "ru"],
+                sourceApplication: "iTerm2",
+                recordingDuration: 4.2
+            ))
         let second = try XCTUnwrap(store.add(text: "Second message"))
 
         XCTAssertEqual(store.entries.map(\.id), [second.id, first.id])

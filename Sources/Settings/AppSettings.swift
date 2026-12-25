@@ -143,8 +143,9 @@ final class AppSettings: ObservableObject {
         fallback: HotkeyShortcut
     ) -> HotkeyShortcut {
         guard let data = defaults.data(forKey: key),
-              let shortcut = try? PropertyListDecoder().decode(HotkeyShortcut.self, from: data),
-              shortcut.validationMessage == nil else {
+            let shortcut = try? PropertyListDecoder().decode(HotkeyShortcut.self, from: data),
+            shortcut.validationMessage == nil
+        else {
             return fallback
         }
         return shortcut

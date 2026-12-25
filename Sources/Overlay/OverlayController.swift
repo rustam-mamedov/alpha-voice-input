@@ -41,10 +41,11 @@ final class OverlayController {
         guard let frame = screen?.visibleFrame else { return }
         let panelFrame = panel.frame
         // The transparent margin sits below the hint row, so the visible hints end ~46 pt above the Dock.
-        panel.setFrameOrigin(NSPoint(
-            x: frame.midX - panelFrame.width / 2,
-            y: frame.minY + 2
-        ))
+        panel.setFrameOrigin(
+            NSPoint(
+                x: frame.midX - panelFrame.width / 2,
+                y: frame.minY + 2
+            ))
         panel.orderFrontRegardless()
     }
 
@@ -57,7 +58,7 @@ final class OverlayController {
                 notification: .announcementRequested,
                 userInfo: [
                     .announcement: phase.title,
-                    .priority: NSAccessibilityPriorityLevel.high.rawValue
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue,
                 ]
             )
         default:

@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+
 @testable import AlphaVoiceInput
 
 /// Drives whole dictations: keyboard events go in, and the overlay phase, inserted text, history and analytics
@@ -214,16 +215,17 @@ private final class TestApp {
                 hotkey: hotkey,
                 recorder: recorder,
                 mediaPlayback: MediaPlaybackController(playbackState: { nil }, commandSender: { _ in false }),
-                transcriber: TranscriptionService(session: StubURLProtocol.session { [weak self] _ in
-                    // URLSession calls this on its own thread.
-                    DispatchQueue.main.sync {
-                        MainActor.assumeIsolated {
-                            guard let self else { return (500, Data()) }
-                            self.requestCount += 1
-                            return (self.response.status, Data(self.response.body.utf8))
+                transcriber: TranscriptionService(
+                    session: StubURLProtocol.session { [weak self] _ in
+                        // URLSession calls this on its own thread.
+                        DispatchQueue.main.sync {
+                            MainActor.assumeIsolated {
+                                guard let self else { return (500, Data()) }
+                                self.requestCount += 1
+                                return (self.response.status, Data(self.response.body.utf8))
+                            }
                         }
-                    }
-                }, retryDelays: []),
+                    }, retryDelays: []),
                 polisher: polisher,
                 inserter: inserter,
                 loadAPIKey: { [weak self] in self?.apiKey },
